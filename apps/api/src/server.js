@@ -208,6 +208,84 @@ const sensors = [
   { id: 4, name: "Tank Level", reading: "18%", state: "Refill soon" }
 ];
 
+const farmZones = [
+  {
+    id: "zone-a",
+    plantId: 1,
+    name: "Tomato Row A",
+    position: [-3.4, 0.35, -1.8],
+    color: "#d8a85a",
+    health: 72,
+    moisture: "24%",
+    pest: "Medium",
+    status: "Needs water"
+  },
+  {
+    id: "zone-b",
+    plantId: 2,
+    name: "Basil Shelf",
+    position: [0, 0.35, -1.2],
+    color: "#6b9d62",
+    health: 91,
+    moisture: "56%",
+    pest: "Low",
+    status: "Healthy"
+  },
+  {
+    id: "zone-c",
+    plantId: 3,
+    name: "Rose Pot 12",
+    position: [3.2, 0.35, -1.7],
+    color: "#c88c75",
+    health: 78,
+    moisture: "43%",
+    pest: "Low",
+    status: "Check leaves"
+  },
+  {
+    id: "zone-d",
+    plantId: 1,
+    name: "Cucumber Bed",
+    position: [-1.6, 0.35, 1.8],
+    color: "#d67f57",
+    health: 64,
+    moisture: "31%",
+    pest: "High",
+    status: "Pest risk"
+  }
+];
+
+const sensorViewNodes = [
+  {
+    id: "sensor-a",
+    name: "Zone A Moisture",
+    reading: "41%",
+    state: "Good",
+    position: [-3.6, 0.5, -2.8]
+  },
+  {
+    id: "sensor-b",
+    name: "Zone B Moisture",
+    reading: "24%",
+    state: "Low",
+    position: [3.2, 0.5, -1.6]
+  },
+  {
+    id: "sensor-c",
+    name: "Air Temperature",
+    reading: "29 C",
+    state: "Warm",
+    position: [0.4, 0.5, 2.6]
+  },
+  {
+    id: "sensor-d",
+    name: "Tank Level",
+    reading: "18%",
+    state: "Refill soon",
+    position: [-0.8, 0.5, 0.4]
+  }
+];
+
 app.use(cors());
 app.use(express.json());
 
@@ -243,6 +321,18 @@ app.get("/api/sensors", (_req, res) => {
 
 app.get("/api/diagnoses", (_req, res) => {
   res.json(dashboardData.diagnoses);
+});
+
+app.get("/api/farm-view", (_req, res) => {
+  res.json({
+    zones: farmZones
+  });
+});
+
+app.get("/api/sensor-view", (_req, res) => {
+  res.json({
+    sensors: sensorViewNodes
+  });
 });
 
 app.listen(port, () => {

@@ -1,4 +1,13 @@
 import { useEffect, useState } from "react";
+import {
+  AlertIcon,
+  DashboardIcon,
+  DiagnosisIcon,
+  PestIcon,
+  PlantIcon,
+  SensorIcon,
+  WaterIcon
+} from "../components/Icons";
 
 const emptyData = {
   metrics: {
@@ -13,9 +22,12 @@ const emptyData = {
   diagnoses: []
 };
 
-function SummaryCard({ label, value, note }) {
+function SummaryCard({ label, value, note, IconComponent }) {
   return (
     <article className="panel summary-card">
+      <div className="card-icon">
+        <IconComponent />
+      </div>
       <p className="summary-label">{label}</p>
       <strong>{value}</strong>
       <span>{note}</span>
@@ -52,22 +64,32 @@ export default function DashboardPage() {
     {
       label: "Plants under care",
       value: data.metrics.trackedPlants,
-      note: "Live view of monitored plants"
+      note: "Live view of monitored plants",
+      IconComponent: PlantIcon
     },
     {
       label: "Sensor nodes",
       value: data.metrics.sensorNodes,
-      note: "Connected and reporting"
+      note: "Connected and reporting",
+      IconComponent: SensorIcon
     },
     {
       label: "Active alerts",
       value: data.metrics.openAlerts,
-      note: "Items that need a user action"
+      note: "Items that need a user action",
+      IconComponent: AlertIcon
     },
     {
       label: "Water used today",
       value: data.metrics.waterUsedToday,
-      note: "Helps track irrigation efficiency"
+      note: "Helps track irrigation efficiency",
+      IconComponent: WaterIcon
+    },
+    {
+      label: "Pest watch",
+      value: "2 zones",
+      note: "Monitor infestation risk",
+      IconComponent: PestIcon
     }
   ];
 
@@ -77,10 +99,7 @@ export default function DashboardPage() {
         <div>
           <p className="section-kicker">Overview</p>
           <h2>Garden dashboard</h2>
-          <p className="muted">
-            One glance should answer: what is healthy, what needs action, and
-            what changed today.
-          </p>
+          <p className="muted">Healthy, warning, act now.</p>
         </div>
 
         <div className="topbar-actions">
@@ -102,6 +121,7 @@ export default function DashboardPage() {
               <p className="section-kicker">Visual trend</p>
               <h3>Weekly moisture trend</h3>
             </div>
+            <DashboardIcon />
           </div>
 
           <div className="trend-chart" aria-label="Weekly moisture trend">
@@ -148,6 +168,7 @@ export default function DashboardPage() {
               <p className="section-kicker">Today</p>
               <h3>Priority tasks</h3>
             </div>
+            <DiagnosisIcon />
           </div>
 
           <div className="task-list">
@@ -156,8 +177,9 @@ export default function DashboardPage() {
                 <div className="task-time">{task.time}</div>
                 <div>
                   <h4>{task.title}</h4>
-                  <p>{task.detail}</p>
+                  <p className="muted-copy">{task.detail}</p>
                 </div>
+                <span className="task-dot" />
               </article>
             ))}
           </div>
@@ -169,14 +191,18 @@ export default function DashboardPage() {
               <p className="section-kicker">Attention</p>
               <h3>Plant health alerts</h3>
             </div>
+            <AlertIcon />
           </div>
 
           <div className="alert-list">
             {data.alerts.map((alert) => (
               <article key={alert.id} className="alert-item">
-                <div>
+                <div className="alert-copy">
+                  <div className="thumb-chip" aria-hidden="true">
+                    {alert.plant.slice(0, 2).toUpperCase()}
+                  </div>
                   <h4>{alert.plant}</h4>
-                  <p>{alert.detail}</p>
+                  <p className="muted-copy">{alert.detail}</p>
                 </div>
                 <span
                   className={`badge ${
@@ -207,20 +233,24 @@ export default function DashboardPage() {
                 <span className="confidence">{item.confidence}</span>
               </div>
               <p className="diagnosis-issue">{item.issue}</p>
-              <p>{item.action}</p>
+              <div className="action-chip-row">
+                <span className="action-chip">Inspect</span>
+                <span className="action-chip">Treat</span>
+                <span className="action-chip">Log</span>
+              </div>
             </article>
           ))}
         </article>
 
         <article className="panel support-panel">
           <p className="section-kicker">User flow</p>
-          <h3>Keep the experience obvious</h3>
-          <ol className="step-list">
-            <li>Select a plant.</li>
-            <li>See health, water, and alerts immediately.</li>
-            <li>Upload an image if the plant looks abnormal.</li>
-            <li>Read the suggested action in plain language.</li>
-          </ol>
+          <h3>Quick actions</h3>
+          <div className="quick-action-grid">
+            <button className="quick-tile">Check plants</button>
+            <button className="quick-tile">Upload photo</button>
+            <button className="quick-tile">View pests</button>
+            <button className="quick-tile">Review alerts</button>
+          </div>
         </article>
       </section>
     </>

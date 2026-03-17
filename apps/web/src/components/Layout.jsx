@@ -1,10 +1,22 @@
 import { NavLink, Outlet } from "react-router-dom";
+import {
+  DashboardIcon,
+  DiagnosisIcon,
+  FarmViewIcon,
+  PestIcon,
+  PlantIcon,
+  SensorIcon,
+  SensorViewIcon
+} from "./Icons";
 
 const navItems = [
-  { to: "/dashboard", label: "Dashboard" },
-  { to: "/plants", label: "Plants" },
-  { to: "/diagnosis", label: "Diagnosis" },
-  { to: "/sensors", label: "Sensors" }
+  { to: "/dashboard", label: "Dashboard", IconComponent: DashboardIcon },
+  { to: "/plants", label: "Plants", IconComponent: PlantIcon },
+  { to: "/diagnosis", label: "Diagnosis", IconComponent: DiagnosisIcon },
+  { to: "/sensors", label: "Sensors", IconComponent: SensorIcon },
+  { to: "/pest-control", label: "Pest Control", IconComponent: PestIcon },
+  { to: "/farm-view", label: "Farm View", IconComponent: FarmViewIcon },
+  { to: "/sensor-view", label: "Sensor View", IconComponent: SensorViewIcon }
 ];
 
 export default function Layout() {
@@ -28,6 +40,7 @@ export default function Layout() {
                 isActive ? "nav-item nav-item-active" : "nav-item"
               }
             >
+              <item.IconComponent />
               {item.label}
             </NavLink>
           ))}

@@ -56,10 +56,7 @@ export default function DiagnosisPage() {
         <div>
           <p className="section-kicker">Diagnosis</p>
           <h2>Diagnosis results</h2>
-          <p className="muted">
-            This page should explain the issue and recommend the next action in
-            plain language.
-          </p>
+          <p className="muted">Photo first, answer fast.</p>
         </div>
 
         <div className="topbar-actions">
@@ -79,8 +76,8 @@ export default function DiagnosisPage() {
             <label className="field">
               <span>Symptoms</span>
               <textarea
-                rows="4"
-                placeholder="Yellow leaves, dry soil, spots on lower leaves"
+                rows="3"
+                placeholder="Yellow leaves, dry soil, spots"
               />
             </label>
             <label className="upload-card" htmlFor="plant-image">
@@ -92,10 +89,6 @@ export default function DiagnosisPage() {
                 onChange={handleImageChange}
               />
               <span className="upload-title">Upload a plant photo</span>
-              <span className="upload-copy">
-                Clear photos of leaves or stems help the diagnosis page feel more
-                real and useful.
-              </span>
               <span className="upload-chip">
                 {imageName || "Choose image"}
               </span>
@@ -120,7 +113,10 @@ export default function DiagnosisPage() {
                   <span className="confidence">{item.confidence}</span>
                 </div>
                 <p className="diagnosis-issue">{item.issue}</p>
-                <p>{item.action}</p>
+                <div className="severity-row">
+                  <span className="severity-pill severity-medium">Action needed</span>
+                  <span className="muted-copy">{item.action}</span>
+                </div>
               </article>
             ))}
           </div>

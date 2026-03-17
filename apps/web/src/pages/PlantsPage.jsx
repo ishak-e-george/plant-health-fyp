@@ -32,9 +32,7 @@ export default function PlantsPage() {
         <div>
           <p className="section-kicker">Plants</p>
           <h2>Plant records</h2>
-          <p className="muted">
-            A simple list view works better here than a crowded dashboard.
-          </p>
+          <p className="muted">Tap a plant to inspect it.</p>
         </div>
 
         <div className="topbar-actions">
@@ -46,6 +44,9 @@ export default function PlantsPage() {
         <div className="list-grid">
           {plants.map((plant) => (
             <article key={plant.id} className="record-card">
+              <div className="plant-photo" aria-hidden="true">
+                {plant.name.slice(0, 1)}
+              </div>
               <div className="record-header">
                 <div>
                   <h3>{plant.name}</h3>
@@ -63,6 +64,9 @@ export default function PlantsPage() {
                 <div>
                   <span>Moisture</span>
                   <strong>{plant.moisture}</strong>
+                  <div className="mini-meter">
+                    <span style={{ width: plant.moisture }} />
+                  </div>
                 </div>
                 <div>
                   <span>Updated</span>
