@@ -1,0 +1,228 @@
+import { useEffect, useState } from "react";
+
+const emptyData = {
+  metrics: {
+    sensorNodes: 0,
+    trackedPlants: 0,
+    openAlerts: 0,
+    waterUsedToday: "0 L"
+  },
+  moistureTrend: [],
+  tasks: [],
+  alerts: [],
+  diagnoses: []
+};
+
+function SummaryCard({ label, value, note }) {
+  return (
+    <article className="panel summary-card">
+      <p className="summary-label">{label}</p>
+      <strong>{value}</strong>
+      <span>{note}</span>
+    </article>
+  );
+}
+
+export default function DashboardPage() {
+  const [data, setData] = useState(emptyData);
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function loadDashboard() {
+      try {
+        const response = await fetch("http://localhost:4000/api/dashboard");
+        const payload = await response.json();
+
+        if (!ignore) {
+          setData(payload);
+        }
+      } catch (error) {
+        console.error("Failed to load dashboard", error);
+      }
+    }
+
+    loadDashboard();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const summaryCards = [
+    {
+      label: "Plants under care",
+      value: data.metrics.trackedPlants,
+      note: "Live view of monitored plants"
+    },
+    {
+      label: "Sensor nodes",
+      value: data.metrics.sensorNodes,
+      note: "Connected and reporting"
+    },
+    {
+      label: "Active alerts",
+      value: data.metrics.openAlerts,
+      note: "Items that need a user action"
+    },
+    {
+      label: "Water used today",
+      value: data.metrics.waterUsedToday,
+      note: "Helps track irrigation efficiency"
+    }
+  ];
+
+  return (
+    <>
+      <header className="topbar">
+        <div>
+          <p className="section-kicker">Overview</p>
+          <h2>Garden dashboard</h2>
+          <p className="muted">
+            One glance should answer: what is healthy, what needs action, and
+            what changed today.
+          </p>
+        </div>
+
+        <div className="topbar-actions">
+          <button className="ghost-button">Add plant</button>
+          <button className="primary-button">New diagnosis</button>
+        </div>
+      </header>
+
+      <section className="summary-grid">
+        {summaryCards.map((card) => (
+          <SummaryCard key={card.label} {...card} />
+        ))}
+      </section>
+
+      <section className="hero-grid">
+        <article className="panel">
+          <div className="panel-header">
+            <div>
+              <p className="section-kicker">Visual trend</p>
+              <h3>Weekly moisture trend</h3>
+            </div>
+          </div>
+
+          <div className="trend-chart" aria-label="Weekly moisture trend">
+            {data.moistureTrend.map((item) => (
+              <div key={item.day} className="trend-column">
+                <div
+                  className="trend-bar"
+                  style={{ height: `${item.value}%` }}
+                  title={`${item.day}: ${item.value}%`}
+                />
+                <strong>{item.value}%</strong>
+                <span>{item.day}</span>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="panel weather-card">
+          <p className="section-kicker">Quick health view</p>
+          <h3>Current system balance</h3>
+          <div className="ring-wrap">
+            <div className="health-ring">
+              <strong>82%</strong>
+              <span>overall health</span>
+            </div>
+          </div>
+          <div className="mini-stats">
+            <div>
+              <span>Healthy plants</span>
+              <strong>37</strong>
+            </div>
+            <div>
+              <span>Need action</span>
+              <strong>11</strong>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid">
+        <article className="panel">
+          <div className="panel-header">
+            <div>
+              <p className="section-kicker">Today</p>
+              <h3>Priority tasks</h3>
+            </div>
+          </div>
+
+          <div className="task-list">
+            {data.tasks.map((task) => (
+              <article key={task.id} className="task-item">
+                <div className="task-time">{task.time}</div>
+                <div>
+                  <h4>{task.title}</h4>
+                  <p>{task.detail}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </article>
+
+        <article className="panel">
+          <div className="panel-header">
+            <div>
+              <p className="section-kicker">Attention</p>
+              <h3>Plant health alerts</h3>
+            </div>
+          </div>
+
+          <div className="alert-list">
+            {data.alerts.map((alert) => (
+              <article key={alert.id} className="alert-item">
+                <div>
+                  <h4>{alert.plant}</h4>
+                  <p>{alert.detail}</p>
+                </div>
+                <span
+                  className={`badge ${
+                    alert.status === "Healthy" ? "badge-safe" : "badge-warning"
+                  }`}
+                >
+                  {alert.status}
+                </span>
+              </article>
+            ))}
+          </div>
+        </article>
+      </section>
+
+      <section className="content-grid bottom-grid">
+        <article className="panel">
+          <div className="panel-header">
+            <div>
+              <p className="section-kicker">Recent results</p>
+              <h3>Latest diagnoses</h3>
+            </div>
+          </div>
+
+          {data.diagnoses.map((item) => (
+            <article key={item.id} className="diagnosis-item">
+              <div className="diagnosis-topline">
+                <h4>{item.name}</h4>
+                <span className="confidence">{item.confidence}</span>
+              </div>
+              <p className="diagnosis-issue">{item.issue}</p>
+              <p>{item.action}</p>
+            </article>
+          ))}
+        </article>
+
+        <article className="panel support-panel">
+          <p className="section-kicker">User flow</p>
+          <h3>Keep the experience obvious</h3>
+          <ol className="step-list">
+            <li>Select a plant.</li>
+            <li>See health, water, and alerts immediately.</li>
+            <li>Upload an image if the plant looks abnormal.</li>
+            <li>Read the suggested action in plain language.</li>
+          </ol>
+        </article>
+      </section>
+    </>
+  );
+}
