@@ -1,6 +1,5 @@
 import { Html } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SceneCanvas from "../components/scene/SceneCanvas";
 import { GreenhouseShell, GroundPlane, SensorPost } from "../components/scene/ScenePrimitives";
 import use3dSupport from "../hooks/use3dSupport";
@@ -78,7 +77,6 @@ function Scene({ zones, selectedZone, onSelectZone }) {
 }
 
 export default function FarmViewPage() {
-  const navigate = useNavigate();
   const supports3d = use3dSupport();
   const [zones, setZones] = useState(fallbackZones);
   const [selectedZone, setSelectedZone] = useState(fallbackZones[0]);
@@ -146,6 +144,9 @@ export default function FarmViewPage() {
         <aside className="panel zone-panel">
           <p className="section-kicker">Selected zone</p>
           <h3>{selectedZone?.name}</h3>
+          <p className="muted">
+            Select a zone in the farm view to inspect its current health and risk signals.
+          </p>
           <div className="zone-health-card">
             <div
               className="zone-health-ring"
@@ -170,23 +171,6 @@ export default function FarmViewPage() {
               <span>Pest risk</span>
               <strong>{selectedZone?.pest}</strong>
             </article>
-          </div>
-          <div className="quick-action-grid">
-            <button
-              className="quick-tile"
-              onClick={() => navigate(`/plants/${selectedZone?.plantId ?? 1}`)}
-            >
-              Open plant record
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/diagnosis")}>
-              Run diagnosis
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/pest-control")}>
-              Inspect pests
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/sensors")}>
-              View sensors
-            </button>
           </div>
         </aside>
       </section>
