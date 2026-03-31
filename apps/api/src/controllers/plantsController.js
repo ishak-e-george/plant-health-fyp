@@ -5,6 +5,11 @@ import {
   listPlants as listPlantsFromDb,
   updatePlant
 } from "../repositories/plantsRepository.js";
+import {
+  createPlantImage,
+  listPlantImages
+} from "../repositories/plantImagesRepository.js";
+import { getPlantMonitoringSnapshotById } from "../repositories/plantMonitoringRepository.js";
 
 function normalizePlantPayload(body) {
   return {
@@ -75,4 +80,41 @@ export async function deletePlantRecord(req, res) {
   }
 
   res.status(204).send();
+}
+
+export async function uploadPlantImage(req, res) {
+  const plant = await getPlantMonitoringSnapshotById(req.params.id);
+
+  if (!plant) {
+    res.status(404).json({ message: "Plant not found" });
+    return;
+  }
+
+  if (!req.file) {
+    res.status(400).json({ message: "Image file is required" });
+    return;
+  }
+
+  const image = await createPlantImage({
+    plantId: plant.id,
+    zoneId: plant.zoneId,
+    storagePath: `/uploads/${req.file.filename}`,
+    sourceType: req.body.sourceType ?? "manual_upload",
+    originalFilename: req.file.originalname,
+    mimeType: req.file.mimetype
+  });
+
+  res.status(201).json(image);
+}
+
+export async function getPlantImages(req, res) {
+  const plant = await getPlantMonitoringSnapshotById(req.params.id);
+
+  if (!plant) {
+    res.status(404).json({ message: "Plant not found" });
+    return;
+  }
+
+  const images = await listPlantImages(req.params.id);
+  res.json(images);
 }

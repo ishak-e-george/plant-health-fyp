@@ -4,7 +4,13 @@ import {
   getLatestDiagnosisByPlantId,
   listDiagnosesByPlantId
 } from "../repositories/diagnosesRepository.js";
+import {
+  createImageDiagnosis,
+  getLatestImageDiagnosisByPlantId
+} from "../repositories/imageDiagnosesRepository.js";
+import { getPlantImageById, listPlantImages } from "../repositories/plantImagesRepository.js";
 import { getLatestPlantReading, getReadingById } from "../repositories/readingsRepository.js";
+import { diagnosePlantImage } from "../services/imageDiagnosisService.js";
 import { diagnoseSensorReading } from "../services/sensorDiagnosisService.js";
 
 export async function runSensorDiagnosis(req, res) {
@@ -70,4 +76,57 @@ export async function getDiagnosisHistory(req, res) {
 
   const diagnoses = await listDiagnosesByPlantId(req.params.id);
   res.json(diagnoses);
+}
+
+export async function runImageDiagnosis(req, res) {
+  const { plantId, imageId } = req.body;
+
+  if (!plantId && !imageId) {
+    res.status(400).json({ message: "plantId or imageId is required" });
+    return;
+  }
+
+  let image = null;
+
+  if (imageId) {
+    image = await getPlantImageById(imageId);
+  } else if (plantId) {
+    const images = await listPlantImages(plantId);
+    image = images[0] ?? null;
+  }
+
+  if (!image) {
+    res.status(404).json({ message: "No plant image found for diagnosis" });
+    return;
+  }
+
+  const analysis = await diagnosePlantImage(`.${image.imageUrl}`);
+  const saved = await createImageDiagnosis({
+    plantImageId: image.id,
+    issueLabel: analysis.issueLabel,
+    confidence: analysis.confidence,
+    visualNotes: analysis.visualNotes,
+    recommendation: analysis.recommendation,
+    hsvYellowingScore: analysis.hsvYellowingScore
+  });
+
+  res.status(201).json(saved);
+}
+
+export async function getLatestImageDiagnosis(req, res) {
+  const plant = await getPlantById(req.params.id);
+
+  if (!plant) {
+    res.status(404).json({ message: "Plant not found" });
+    return;
+  }
+
+  const diagnosis = await getLatestImageDiagnosisByPlantId(req.params.id);
+
+  if (!diagnosis) {
+    res.status(404).json({ message: "No image diagnosis found for this plant" });
+    return;
+  }
+
+  res.json(diagnosis);
 }
