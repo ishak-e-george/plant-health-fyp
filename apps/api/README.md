@@ -27,3 +27,17 @@ This creates the first core tables:
 - `plants`
 - `devices`
 - `sensor_readings`
+
+## Seed starter data
+
+Run:
+
+```powershell
+npm.cmd --workspace apps/api run db:seed
+```
+
+This inserts starter:
+
+- zones
+- plants
+- devices

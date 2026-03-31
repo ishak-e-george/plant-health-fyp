@@ -4,18 +4,18 @@ import {
   getSensors
 } from "../repositories/monitoringRepository.js";
 
-export function listSensors(_req, res) {
-  res.json(getSensors());
+export async function listSensors(_req, res) {
+  res.json(await getSensors());
 }
 
-export function getFarmView(_req, res) {
+export async function getFarmView(_req, res) {
   res.json({
-    zones: getFarmZones()
+    zones: await getFarmZones()
   });
 }
 
-export function getSensorView(_req, res) {
+export async function getSensorView(_req, res) {
   res.json({
-    sensors: getSensorViewNodes()
+    sensors: await getSensorViewNodes()
   });
 }
