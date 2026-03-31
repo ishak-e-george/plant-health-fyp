@@ -1,31 +1,5 @@
 import { pool } from "../db/pool.js";
-
-const plantDashboardDefaults = {
-  "Tomato Row A": {
-    status: "Needs water",
-    detail: "Soil moisture is currently below target for this zone.",
-    diagnosis: "Moisture stress warning",
-    confidence: "Seeded"
-  },
-  "Basil Shelf": {
-    status: "Healthy",
-    detail: "Conditions are currently stable while live ingestion is still pending.",
-    diagnosis: "No active issue",
-    confidence: "Seeded"
-  },
-  "Rose Pot 12": {
-    status: "Check leaves",
-    detail: "Current placeholder monitoring suggests a visual check is recommended.",
-    diagnosis: "Leaf edge stress",
-    confidence: "Seeded"
-  },
-  "Cucumber Bed": {
-    status: "Pest risk",
-    detail: "This zone is marked as higher risk in the seeded monitoring dataset.",
-    diagnosis: "Pest risk",
-    confidence: "Seeded"
-  }
-};
+import { listPlantMonitoringSnapshots } from "./plantMonitoringRepository.js";
 
 const fallbackTrend = [
   { day: "Mon", value: 62 },
@@ -37,105 +11,109 @@ const fallbackTrend = [
   { day: "Sun", value: 57 }
 ];
 
-const fallbackTasks = [
-  {
-    id: 1,
-    title: "Verify PostgreSQL-backed plant records",
-    time: "09:00 AM",
-    detail: "Confirm all seeded plants and zones are visible in the web app."
-  },
-  {
-    id: 2,
-    title: "Prepare ESP32 ingestion payload",
-    time: "11:30 AM",
-    detail: "Define the final device payload shape before live sensor integration."
-  },
-  {
-    id: 3,
-    title: "Connect diagnosis flow next",
-    time: "03:00 PM",
-    detail: "Move the system from seeded placeholders to real diagnosis logic."
-  }
-];
-
-function buildAlerts(plants) {
-  return plants.slice(0, 3).map((plant, index) => {
-    const defaults = plantDashboardDefaults[plant.name] ?? {
-      status: "Monitoring",
-      detail: "This plant is now being served from PostgreSQL.",
-      diagnosis: "Pending",
-      confidence: "Seeded"
-    };
-
-    return {
-      id: index + 1,
-      plant: plant.name,
-      status: defaults.status,
-      detail: defaults.detail
-    };
-  });
+function buildAlerts(snapshots) {
+  return snapshots
+    .filter((snapshot) => snapshot.status !== "Healthy")
+    .slice(0, 3)
+    .map((snapshot) => ({
+      id: snapshot.id,
+      plant: snapshot.name,
+      status: snapshot.status,
+      detail: snapshot.summary
+    }));
 }
 
-function buildDiagnoses(plants) {
-  return plants.slice(0, 3).map((plant, index) => {
-    const defaults = plantDashboardDefaults[plant.name] ?? {
-      diagnosis: "Pending",
-      confidence: "Seeded"
-    };
+function buildDiagnoses(snapshots) {
+  return snapshots
+    .filter((snapshot) => snapshot.lastDiagnosis !== "Pending")
+    .slice(0, 3)
+    .map((snapshot) => ({
+      id: snapshot.id,
+      name: snapshot.name,
+      issue: snapshot.lastDiagnosis,
+      confidence: snapshot.confidenceLabel,
+      action: snapshot.recommendationText
+    }));
+}
 
-    return {
+function buildTasks(snapshots) {
+  const nextActions = snapshots
+    .filter((snapshot) => snapshot.status !== "Healthy")
+    .slice(0, 3)
+    .map((snapshot, index) => ({
       id: index + 1,
-      name: plant.name,
-      issue: defaults.diagnosis,
-      confidence: defaults.confidence,
-      action: "Follow the seeded recommendation flow until live diagnosis is implemented."
+      title: `Review ${snapshot.name}`,
+      time: snapshot.readingTime
+        ? new Date(snapshot.readingTime).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit"
+          })
+        : "Any time",
+      detail: snapshot.recommendationText
+    }));
+
+  if (nextActions.length > 0) {
+    return nextActions;
+  }
+
+  return [
+    {
+      id: 1,
+      title: "Collect more readings",
+      time: "Any time",
+      detail: "The dashboard is connected to PostgreSQL. Continue ingesting live sensor data."
+    }
+  ];
+}
+
+function buildHealthOverview(snapshots) {
+  if (snapshots.length === 0) {
+    return {
+      overallHealth: 0,
+      healthyPlants: 0,
+      needAction: 0
     };
-  });
+  }
+
+  const overallHealth = Math.round(
+    snapshots.reduce((total, snapshot) => total + snapshot.healthScore, 0) / snapshots.length
+  );
+  const healthyPlants = snapshots.filter((snapshot) => snapshot.status === "Healthy").length;
+
+  return {
+    overallHealth,
+    healthyPlants,
+    needAction: Math.max(snapshots.length - healthyPlants, 0)
+  };
 }
 
 export async function getDashboardData() {
-  const [plantsResult, devicesResult] = await Promise.all([
-    pool.query(
-      `
-        select id, plant_name
-        from plants
-        order by created_at asc
-      `
-    ),
+  const [snapshots, devicesResult] = await Promise.all([
+    listPlantMonitoringSnapshots(),
     pool.query(
       `
         select id
         from devices
-        order by created_at asc
       `
     )
   ]);
 
-  const plants = plantsResult.rows.map((row) => ({
-    id: row.id,
-    name: row.plant_name
-  }));
-
-  const alerts = buildAlerts(plants);
-  const diagnoses = buildDiagnoses(plants);
-  const healthyPlants = alerts.filter((alert) => alert.status === "Healthy").length;
+  const alerts = buildAlerts(snapshots);
+  const diagnoses = buildDiagnoses(snapshots);
+  const healthOverview = buildHealthOverview(snapshots);
 
   return {
     metrics: {
       sensorNodes: devicesResult.rowCount,
-      trackedPlants: plantsResult.rowCount,
-      openAlerts: alerts.filter((alert) => alert.status !== "Healthy").length,
+      trackedPlants: snapshots.length,
+      openAlerts: alerts.length,
       waterUsedToday: "0 L"
     },
     moistureTrend: fallbackTrend,
-    tasks: fallbackTasks,
+    tasks: buildTasks(snapshots),
     alerts,
     diagnoses,
-    healthOverview: {
-      overallHealth: plants.length === 0 ? 0 : 82,
-      healthyPlants,
-      needAction: Math.max(plants.length - healthyPlants, 0)
-    }
+    healthOverview
   };
 }
 

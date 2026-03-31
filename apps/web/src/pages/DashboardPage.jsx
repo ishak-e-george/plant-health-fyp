@@ -19,7 +19,12 @@ const emptyData = {
   moistureTrend: [],
   tasks: [],
   alerts: [],
-  diagnoses: []
+  diagnoses: [],
+  healthOverview: {
+    overallHealth: 0,
+    healthyPlants: 0,
+    needAction: 0
+  }
 };
 
 function SummaryCard({ label, value, note, IconComponent }) {
@@ -144,18 +149,18 @@ export default function DashboardPage() {
           <h3>Current system balance</h3>
           <div className="ring-wrap">
             <div className="health-ring">
-              <strong>82%</strong>
+              <strong>{data.healthOverview.overallHealth}%</strong>
               <span>overall health</span>
             </div>
           </div>
           <div className="mini-stats">
             <div>
               <span>Healthy plants</span>
-              <strong>37</strong>
+              <strong>{data.healthOverview.healthyPlants}</strong>
             </div>
             <div>
               <span>Need action</span>
-              <strong>11</strong>
+              <strong>{data.healthOverview.needAction}</strong>
             </div>
           </div>
         </article>
