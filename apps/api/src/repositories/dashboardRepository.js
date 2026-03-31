@@ -1,4 +1,5 @@
 import { pool } from "../db/pool.js";
+import { countUnreadAlerts, listUnreadAlerts } from "./alertsRepository.js";
 import { listPlantMonitoringSnapshots } from "./plantMonitoringRepository.js";
 
 const fallbackTrend = [
@@ -11,16 +12,13 @@ const fallbackTrend = [
   { day: "Sun", value: 57 }
 ];
 
-function buildAlerts(snapshots) {
-  return snapshots
-    .filter((snapshot) => snapshot.status !== "Healthy")
-    .slice(0, 3)
-    .map((snapshot) => ({
-      id: snapshot.id,
-      plant: snapshot.name,
-      status: snapshot.status,
-      detail: snapshot.summary
-    }));
+function buildAlerts(alerts) {
+  return alerts.slice(0, 3).map((alert) => ({
+    id: alert.id,
+    plant: alert.plantName ?? "Plant",
+    status: alert.severity,
+    detail: alert.message
+  }));
 }
 
 function buildDiagnoses(snapshots) {
@@ -88,17 +86,19 @@ function buildHealthOverview(snapshots) {
 }
 
 export async function getDashboardData() {
-  const [snapshots, devicesResult] = await Promise.all([
+  const [snapshots, devicesResult, unreadAlerts, unreadAlertCount] = await Promise.all([
     listPlantMonitoringSnapshots(),
     pool.query(
       `
         select id
         from devices
       `
-    )
+    ),
+    listUnreadAlerts(10),
+    countUnreadAlerts()
   ]);
 
-  const alerts = buildAlerts(snapshots);
+  const alerts = buildAlerts(unreadAlerts);
   const diagnoses = buildDiagnoses(snapshots);
   const healthOverview = buildHealthOverview(snapshots);
 
@@ -106,7 +106,7 @@ export async function getDashboardData() {
     metrics: {
       sensorNodes: devicesResult.rowCount,
       trackedPlants: snapshots.length,
-      openAlerts: alerts.length,
+      openAlerts: unreadAlertCount,
       waterUsedToday: "0 L"
     },
     moistureTrend: fallbackTrend,

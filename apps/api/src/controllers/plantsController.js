@@ -10,6 +10,7 @@ import {
   listPlantImages
 } from "../repositories/plantImagesRepository.js";
 import { getPlantMonitoringSnapshotById } from "../repositories/plantMonitoringRepository.js";
+import { logTimelineEvent } from "../services/plantHistoryService.js";
 
 function normalizePlantPayload(body) {
   return {
@@ -102,6 +103,13 @@ export async function uploadPlantImage(req, res) {
     sourceType: req.body.sourceType ?? "manual_upload",
     originalFilename: req.file.originalname,
     mimeType: req.file.mimetype
+  });
+
+  await logTimelineEvent(plant.id, "plant_image_uploaded", {
+    imageId: image.id,
+    imageUrl: image.imageUrl,
+    sourceType: image.sourceType,
+    originalFilename: image.originalFilename
   });
 
   res.status(201).json(image);

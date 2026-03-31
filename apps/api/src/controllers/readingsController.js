@@ -4,6 +4,7 @@ import {
   getLatestPlantReading,
   listPlantReadings
 } from "../repositories/readingsRepository.js";
+import { logTimelineEvent } from "../services/plantHistoryService.js";
 
 function normalizeReadingPayload(body) {
   return {
@@ -36,6 +37,14 @@ export async function ingestReading(req, res) {
     res.status(404).json({ message: "Device not found for the provided espIdentifier" });
     return;
   }
+
+  await logTimelineEvent(reading.plantId, "sensor_reading_ingested", {
+    deviceId: reading.deviceId,
+    moisture: reading.moisture,
+    temperature: reading.temperature,
+    humidity: reading.humidity,
+    readingTime: reading.readingTime
+  });
 
   res.status(201).json({
     message: "Reading stored successfully",

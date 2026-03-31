@@ -16,24 +16,45 @@ const emptyPlant = {
 export default function PlantDetailsPage() {
   const { plantId } = useParams();
   const [plant, setPlant] = useState(emptyPlant);
+  const [alerts, setAlerts] = useState([]);
+  const [timeline, setTimeline] = useState([]);
+  const [history, setHistory] = useState({
+    sensorDiagnoses: [],
+    fusedDiagnoses: [],
+    imageDiagnoses: []
+  });
 
   useEffect(() => {
     let ignore = false;
 
-    async function loadPlant() {
+    async function loadPlantRecord() {
       try {
-        const response = await fetch(`http://localhost:4000/api/plants/${plantId}`);
-        const payload = await response.json();
+        const [plantResponse, alertsResponse, timelineResponse, historyResponse] = await Promise.all([
+          fetch(`http://localhost:4000/api/plants/${plantId}`),
+          fetch(`http://localhost:4000/api/plants/${plantId}/alerts`),
+          fetch(`http://localhost:4000/api/plants/${plantId}/timeline`),
+          fetch(`http://localhost:4000/api/plants/${plantId}/diagnoses/history`)
+        ]);
+
+        const [plantPayload, alertsPayload, timelinePayload, historyPayload] = await Promise.all([
+          plantResponse.json(),
+          alertsResponse.json(),
+          timelineResponse.json(),
+          historyResponse.json()
+        ]);
 
         if (!ignore) {
-          setPlant(payload);
+          setPlant(plantPayload);
+          setAlerts(alertsPayload);
+          setTimeline(timelinePayload);
+          setHistory(historyPayload);
         }
       } catch (error) {
         console.error("Failed to load plant details", error);
       }
     }
 
-    loadPlant();
+    loadPlantRecord();
     return () => {
       ignore = true;
     };
@@ -46,8 +67,7 @@ export default function PlantDetailsPage() {
           <p className="section-kicker">Plant details</p>
           <h2>{plant.name || "Plant profile"}</h2>
           <p className="muted">
-            A focused page makes it easier for users to understand one plant at a
-            time.
+            This page now acts as the plant medical record view for one plant at a time.
           </p>
         </div>
 
@@ -128,16 +148,74 @@ export default function PlantDetailsPage() {
         </article>
       </section>
 
+      <section className="content-grid">
+        <article className="panel">
+          <p className="section-kicker">Alert record</p>
+          <h3>Plant alerts</h3>
+          <div className="alert-list">
+            {alerts.length === 0 ? (
+              <p className="muted-copy">No alerts have been recorded for this plant yet.</p>
+            ) : (
+              alerts.map((alert) => (
+                <article key={alert.id} className="alert-item">
+                  <div className="alert-copy">
+                    <h4>{alert.alertType}</h4>
+                    <p className="muted-copy">{alert.message}</p>
+                  </div>
+                  <span className={`badge ${alert.isRead ? "badge-safe" : "badge-warning"}`}>
+                    {alert.severity}
+                  </span>
+                </article>
+              ))
+            )}
+          </div>
+        </article>
+
+        <article className="panel">
+          <p className="section-kicker">Diagnosis history</p>
+          <h3>Recorded diagnosis streams</h3>
+          <div className="activity-list">
+            {history.sensorDiagnoses.map((item) => (
+              <article key={item.id} className="activity-item">
+                <span className="activity-dot" />
+                <p>{`Sensor: ${item.label} (${item.severity})`}</p>
+              </article>
+            ))}
+            {history.imageDiagnoses.map((item) => (
+              <article key={item.id} className="activity-item">
+                <span className="activity-dot" />
+                <p>{`Image: ${item.issueLabel} (${Math.round(item.confidence * 100)}%)`}</p>
+              </article>
+            ))}
+            {history.fusedDiagnoses.map((item) => (
+              <article key={item.id} className="activity-item">
+                <span className="activity-dot" />
+                <p>{`Fused: ${item.likelyCause ?? item.severity} (${item.healthScore}% health)`}</p>
+              </article>
+            ))}
+            {history.sensorDiagnoses.length === 0 &&
+            history.imageDiagnoses.length === 0 &&
+            history.fusedDiagnoses.length === 0 ? (
+              <p className="muted-copy">No diagnosis history has been recorded yet.</p>
+            ) : null}
+          </div>
+        </article>
+      </section>
+
       <section className="panel page-panel">
-        <p className="section-kicker">Recent activity</p>
-        <h3>Latest updates</h3>
+        <p className="section-kicker">Plant medical record</p>
+        <h3>Timeline of important events</h3>
         <div className="activity-list">
-          {plant.activity.map((item) => (
-            <article key={item} className="activity-item">
-              <span className="activity-dot" />
-              <p>{item}</p>
-            </article>
-          ))}
+          {timeline.length === 0 ? (
+            <p className="muted-copy">No timeline events have been recorded yet.</p>
+          ) : (
+            timeline.map((item) => (
+              <article key={item.id} className="activity-item">
+                <span className="activity-dot" />
+                <p>{`${item.eventType.replaceAll("_", " ")} - ${new Date(item.createdAt).toLocaleString()}`}</p>
+              </article>
+            ))
+          )}
         </div>
       </section>
     </>
