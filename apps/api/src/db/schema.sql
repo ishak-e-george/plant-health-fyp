@@ -1,0 +1,74 @@
+create extension if not exists "pgcrypto";
+
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  email text unique not null,
+  full_name text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists zones (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete set null,
+  name text not null,
+  location_label text,
+  position_x numeric(10, 2) not null default 0,
+  position_y numeric(10, 2) not null default 0,
+  position_z numeric(10, 2) not null default 0,
+  width numeric(10, 2) not null default 1,
+  depth numeric(10, 2) not null default 1,
+  color text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists plants (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete set null,
+  zone_id uuid references zones(id) on delete set null,
+  plant_name text not null,
+  species text,
+  variety text,
+  location text,
+  planted_at date,
+  target_ranges_json jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists devices (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references users(id) on delete set null,
+  zone_id uuid references zones(id) on delete set null,
+  plant_id uuid references plants(id) on delete set null,
+  device_name text not null,
+  esp_identifier text unique not null,
+  device_type text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists sensor_readings (
+  id uuid primary key default gen_random_uuid(),
+  plant_id uuid references plants(id) on delete set null,
+  zone_id uuid references zones(id) on delete set null,
+  device_id uuid references devices(id) on delete set null,
+  moisture numeric(10, 2),
+  temperature numeric(10, 2),
+  humidity numeric(10, 2),
+  ph numeric(10, 2),
+  ec numeric(10, 2),
+  nitrogen numeric(10, 2),
+  phosphorus numeric(10, 2),
+  potassium numeric(10, 2),
+  reading_time timestamptz not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_zones_user_id on zones(user_id);
+create index if not exists idx_plants_user_id on plants(user_id);
+create index if not exists idx_plants_zone_id on plants(zone_id);
+create index if not exists idx_devices_zone_id on devices(zone_id);
+create index if not exists idx_devices_plant_id on devices(plant_id);
+create index if not exists idx_devices_esp_identifier on devices(esp_identifier);
+create index if not exists idx_sensor_readings_plant_id on sensor_readings(plant_id);
+create index if not exists idx_sensor_readings_zone_id on sensor_readings(zone_id);
+create index if not exists idx_sensor_readings_device_id on sensor_readings(device_id);
+create index if not exists idx_sensor_readings_reading_time on sensor_readings(reading_time desc);
