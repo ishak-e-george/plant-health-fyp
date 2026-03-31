@@ -1,6 +1,11 @@
 import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-dotenv.config();
+const currentDir = dirname(fileURLToPath(import.meta.url));
+const rootEnvPath = join(currentDir, "../../../../.env");
+
+dotenv.config({ path: rootEnvPath });
 
 function readEnv(name, fallback = undefined) {
   const value = process.env[name];
