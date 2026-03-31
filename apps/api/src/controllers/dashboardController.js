@@ -1,9 +1,9 @@
 import { getDashboardData, getDiagnoses } from "../repositories/dashboardRepository.js";
 
-export function getDashboard(_req, res) {
-  res.json(getDashboardData());
+export async function getDashboard(_req, res) {
+  res.json(await getDashboardData());
 }
 
-export function getLatestDiagnoses(_req, res) {
-  res.json(getDiagnoses());
+export async function getLatestDiagnoses(_req, res) {
+  res.json(await getDiagnoses());
 }
