@@ -1,4 +1,5 @@
 import { pool } from "../db/pool.js";
+import { listLatestDeviceReadings } from "./readingsRepository.js";
 
 const zoneDefaults = {
   "Tomato Row A": { health: 72, moisture: "24%", pest: "Medium", status: "Needs water" },
@@ -15,26 +16,40 @@ const deviceDefaults = {
 };
 
 export async function getSensors() {
-  const result = await pool.query(
-    `
-      select id, device_name, device_type
-      from devices
-      order by created_at asc
-    `
-  );
+  const rows = await listLatestDeviceReadings();
 
-  return result.rows.map((row, index) => {
+  return rows.map((row, index) => {
     const defaults = deviceDefaults[row.device_name] ?? {
       reading: "--",
       state: row.device_type,
       offset: [index, 0.5, 0]
     };
 
+    const reading =
+      row.device_type === "moisture" && row.moisture !== null
+        ? `${Number(row.moisture)}%`
+        : row.device_type === "temperature" && row.temperature !== null
+          ? `${Number(row.temperature)} C`
+          : row.device_type === "tank" && row.moisture !== null
+            ? `${Number(row.moisture)}%`
+            : defaults.reading;
+
+    const state =
+      row.device_type === "moisture" && row.moisture !== null
+        ? Number(row.moisture) < 30
+          ? "Low"
+          : "Good"
+        : row.device_type === "temperature" && row.temperature !== null
+          ? Number(row.temperature) >= 28
+            ? "Warm"
+            : "Good"
+          : defaults.state;
+
     return {
-      id: row.id,
+      id: row.device_id,
       name: row.device_name,
-      reading: defaults.reading,
-      state: defaults.state
+      reading,
+      state
     };
   });
 }
