@@ -29,6 +29,10 @@ function formatNutrient(value) {
 }
 
 function calculateHealthScore(snapshot) {
+  if (snapshot.fusedHealthScore !== null && snapshot.fusedHealthScore !== undefined) {
+    return Math.max(Math.min(Math.round(snapshot.fusedHealthScore), 100), 0);
+  }
+
   let score = 100;
 
   if (snapshot.moisture !== null) {
@@ -71,6 +75,13 @@ function calculateHealthScore(snapshot) {
 }
 
 function deriveStatus(snapshot, healthScore) {
+  if (snapshot.fusedSeverity) {
+    if (snapshot.fusedSeverity === "critical") return "Critical";
+    if (snapshot.fusedSeverity === "warning") return snapshot.fusedLikelyCause ?? "Warning";
+    if (snapshot.fusedSeverity === "mild") return "Mild concern";
+    return "Healthy";
+  }
+
   if (snapshot.severity === "critical") {
     return "Critical";
   }
@@ -95,6 +106,10 @@ function deriveStatus(snapshot, healthScore) {
 }
 
 function buildSummary(snapshot, status, healthScore) {
+  if (snapshot.fusedSummary) {
+    return snapshot.fusedSummary;
+  }
+
   if (snapshot.diagnosisLabel) {
     const recommendationText = snapshot.recommendation
       ? ` ${snapshot.recommendation}`
@@ -106,6 +121,10 @@ function buildSummary(snapshot, status, healthScore) {
 }
 
 function buildCareTips(snapshot) {
+  if (snapshot.fusedNextAction) {
+    return [snapshot.fusedNextAction];
+  }
+
   if (snapshot.recommendation) {
     return [snapshot.recommendation];
   }
@@ -148,6 +167,18 @@ function buildActivity(snapshot) {
     activity.push("No diagnosis history has been generated yet.");
   }
 
+  if (snapshot.imageDiagnosisCreatedAt && snapshot.imageDiagnosisLabel) {
+    activity.push(
+      `Latest image diagnosis "${snapshot.imageDiagnosisLabel}" saved at ${new Date(snapshot.imageDiagnosisCreatedAt).toLocaleString()}`
+    );
+  }
+
+  if (snapshot.fusedCreatedAt && snapshot.fusedSummary) {
+    activity.push(
+      `Latest fused diagnosis saved at ${new Date(snapshot.fusedCreatedAt).toLocaleString()}`
+    );
+  }
+
   activity.push("PostgreSQL-backed plant record loaded successfully.");
   return activity;
 }
@@ -180,7 +211,20 @@ function mapSnapshot(row) {
     severity: row.severity,
     recommendation: row.recommendation,
     confidence: row.confidence === null ? null : Number(row.confidence),
-    diagnosisCreatedAt: row.diagnosis_created_at
+    diagnosisCreatedAt: row.diagnosis_created_at,
+    imageDiagnosisId: row.image_diagnosis_id,
+    imageDiagnosisLabel: row.image_issue_label,
+    imageRecommendation: row.image_recommendation,
+    imageConfidence: row.image_confidence === null ? null : Number(row.image_confidence),
+    imageDiagnosisCreatedAt: row.image_diagnosis_created_at,
+    fusedDiagnosisId: row.fused_diagnosis_id,
+    fusedHealthScore: row.fused_health_score === null ? null : Number(row.fused_health_score),
+    fusedSeverity: row.fused_severity,
+    fusedLikelyCause: row.fused_likely_cause,
+    fusedSummary: row.fused_final_summary,
+    fusedConfidence: row.fused_confidence === null ? null : Number(row.fused_confidence),
+    fusedNextAction: row.fused_next_action,
+    fusedCreatedAt: row.fused_created_at
   };
 
   const healthScore = calculateHealthScore(snapshot);
@@ -204,10 +248,20 @@ function mapSnapshot(row) {
       potassium: formatNutrient(snapshot.potassium)
     },
     moistureDisplay: formatPercent(snapshot.moisture),
-    lastDiagnosis: snapshot.diagnosisLabel ?? "Pending",
+    lastDiagnosis: snapshot.fusedLikelyCause ?? snapshot.imageDiagnosisLabel ?? snapshot.diagnosisLabel ?? "Pending",
     confidenceLabel:
-      snapshot.confidence === null ? "Pending" : `${Math.round(snapshot.confidence * 100)}%`,
-    recommendationText: snapshot.recommendation ?? "Collect more readings to generate recommendations."
+      snapshot.fusedConfidence !== null
+        ? `${Math.round(snapshot.fusedConfidence * 100)}%`
+        : snapshot.imageConfidence !== null
+          ? `${Math.round(snapshot.imageConfidence * 100)}%`
+          : snapshot.confidence === null
+            ? "Pending"
+            : `${Math.round(snapshot.confidence * 100)}%`,
+    recommendationText:
+      snapshot.fusedNextAction ??
+      snapshot.imageRecommendation ??
+      snapshot.recommendation ??
+      "Collect more readings to generate recommendations."
   };
 }
 
@@ -239,7 +293,20 @@ const monitoringSnapshotQuery = `
     sd.severity,
     sd.recommendation,
     sd.confidence,
-    sd.created_at as diagnosis_created_at
+    sd.created_at as diagnosis_created_at,
+    idg.id as image_diagnosis_id,
+    idg.issue_label as image_issue_label,
+    idg.recommendation as image_recommendation,
+    idg.confidence as image_confidence,
+    idg.created_at as image_diagnosis_created_at,
+    fd.id as fused_diagnosis_id,
+    fd.health_score as fused_health_score,
+    fd.severity as fused_severity,
+    fd.likely_cause as fused_likely_cause,
+    fd.final_summary as fused_final_summary,
+    fd.confidence as fused_confidence,
+    fd.next_action as fused_next_action,
+    fd.created_at as fused_created_at
   from plants p
   left join zones z on z.id = p.zone_id
   left join lateral (
@@ -272,6 +339,37 @@ const monitoringSnapshotQuery = `
     order by created_at desc
     limit 1
   ) sd on true
+  left join lateral (
+    select
+      id,
+      issue_label,
+      recommendation,
+      confidence,
+      created_at
+    from image_diagnoses
+    where plant_image_id in (
+      select id
+      from plant_images
+      where plant_id = p.id
+    )
+    order by created_at desc
+    limit 1
+  ) idg on true
+  left join lateral (
+    select
+      id,
+      health_score,
+      severity,
+      likely_cause,
+      final_summary,
+      confidence,
+      next_action,
+      created_at
+    from fused_diagnoses
+    where plant_id = p.id
+    order by created_at desc
+    limit 1
+  ) fd on true
 `;
 
 export async function listPlantMonitoringSnapshots() {

@@ -8,8 +8,14 @@ import {
   createImageDiagnosis,
   getLatestImageDiagnosisByPlantId
 } from "../repositories/imageDiagnosesRepository.js";
+import {
+  createFusedDiagnosis,
+  getLatestFusedDiagnosisByPlantId,
+  listFusedDiagnosesByPlantId
+} from "../repositories/fusedDiagnosesRepository.js";
 import { getPlantImageById, listPlantImages } from "../repositories/plantImagesRepository.js";
 import { getLatestPlantReading, getReadingById } from "../repositories/readingsRepository.js";
+import { fuseDiagnoses } from "../services/fusionService.js";
 import { diagnosePlantImage } from "../services/imageDiagnosisService.js";
 import { diagnoseSensorReading } from "../services/sensorDiagnosisService.js";
 
@@ -56,6 +62,13 @@ export async function getLatestDiagnosis(req, res) {
     return;
   }
 
+  const fusedDiagnosis = await getLatestFusedDiagnosisByPlantId(req.params.id);
+
+  if (fusedDiagnosis) {
+    res.json(fusedDiagnosis);
+    return;
+  }
+
   const diagnosis = await getLatestDiagnosisByPlantId(req.params.id);
 
   if (!diagnosis) {
@@ -74,8 +87,15 @@ export async function getDiagnosisHistory(req, res) {
     return;
   }
 
-  const diagnoses = await listDiagnosesByPlantId(req.params.id);
-  res.json(diagnoses);
+  const [sensorDiagnoses, fusedDiagnoses] = await Promise.all([
+    listDiagnosesByPlantId(req.params.id),
+    listFusedDiagnosesByPlantId(req.params.id)
+  ]);
+
+  res.json({
+    sensorDiagnoses,
+    fusedDiagnoses
+  });
 }
 
 export async function runImageDiagnosis(req, res) {
@@ -125,6 +145,71 @@ export async function getLatestImageDiagnosis(req, res) {
 
   if (!diagnosis) {
     res.status(404).json({ message: "No image diagnosis found for this plant" });
+    return;
+  }
+
+  res.json(diagnosis);
+}
+
+export async function runFusionDiagnosis(req, res) {
+  const { plantId } = req.body;
+
+  if (!plantId) {
+    res.status(400).json({ message: "plantId is required" });
+    return;
+  }
+
+  const plant = await getPlantById(plantId);
+
+  if (!plant) {
+    res.status(404).json({ message: "Plant not found" });
+    return;
+  }
+
+  const [sensorDiagnosis, imageDiagnosis, latestReading] = await Promise.all([
+    getLatestDiagnosisByPlantId(plantId),
+    getLatestImageDiagnosisByPlantId(plantId),
+    getLatestPlantReading(plantId)
+  ]);
+
+  if (!sensorDiagnosis && !imageDiagnosis) {
+    res.status(404).json({ message: "No sensor or image diagnosis found for fusion" });
+    return;
+  }
+
+  const fused = fuseDiagnoses({
+    sensorDiagnosis,
+    imageDiagnosis,
+    latestReading
+  });
+
+  const saved = await createFusedDiagnosis({
+    plantId,
+    sensorDiagnosisId: sensorDiagnosis?.id ?? null,
+    imageDiagnosisId: imageDiagnosis?.id ?? null,
+    healthScore: fused.healthScore,
+    severity: fused.severity,
+    likelyCause: fused.likelyCause,
+    finalSummary: fused.finalSummary,
+    confidence: fused.confidence,
+    nextAction: fused.nextAction
+  });
+
+  res.status(201).json(saved);
+}
+
+export async function getLatestFusedDiagnosis(req, res) {
+  const plant = await getPlantById(req.params.id);
+
+  if (!plant) {
+    res.status(404).json({ message: "Plant not found" });
+    return;
+  }
+
+  const diagnosis = await getLatestFusedDiagnosisByPlantId(req.params.id);
+
+  if (!diagnosis) {
+    res.status(404).json({ message: "No fused diagnosis found for this plant" });
     return;
   }
 

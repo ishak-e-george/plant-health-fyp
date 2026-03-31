@@ -1,5 +1,4 @@
 import { pool } from "../db/pool.js";
-import { getLatestImageDiagnosisByPlantId } from "./imageDiagnosesRepository.js";
 import { listPlantMonitoringSnapshots } from "./plantMonitoringRepository.js";
 
 const fallbackTrend = [
@@ -120,50 +119,42 @@ export async function getDashboardData() {
 
 export async function getDiagnoses() {
   const snapshots = await listPlantMonitoringSnapshots();
-  const diagnoses = await Promise.all(
-    snapshots.map(async (snapshot) => {
-      const latestImageDiagnosis = await getLatestImageDiagnosisByPlantId(snapshot.id);
-
-      const latestSensorDiagnosis = snapshot.lastDiagnosis === "Pending"
-        ? null
-        : {
-            issue: snapshot.lastDiagnosis,
-            confidence: snapshot.confidenceLabel,
-            action: snapshot.recommendationText,
-            createdAt: snapshot.diagnosisCreatedAt
-          };
-
-      if (
-        latestImageDiagnosis &&
-        (!latestSensorDiagnosis ||
-          new Date(latestImageDiagnosis.createdAt) > new Date(latestSensorDiagnosis.createdAt))
-      ) {
-        return {
-          id: latestImageDiagnosis.id,
-          name: snapshot.name,
-          issue: latestImageDiagnosis.issueLabel,
-          confidence: `${Math.round(latestImageDiagnosis.confidence * 100)}%`,
-          action:
-            latestImageDiagnosis.recommendation ??
-            "Review the uploaded image and compare it with sensor readings.",
-          createdAt: latestImageDiagnosis.createdAt
-        };
-      }
-
-      if (!latestSensorDiagnosis) {
-        return null;
-      }
-
+  const diagnoses = snapshots.map((snapshot) => {
+    if (snapshot.fusedDiagnosisId) {
       return {
-        id: snapshot.id,
+        id: snapshot.fusedDiagnosisId,
         name: snapshot.name,
-        issue: latestSensorDiagnosis.issue,
-        confidence: latestSensorDiagnosis.confidence,
-        action: latestSensorDiagnosis.action,
-        createdAt: latestSensorDiagnosis.createdAt
+        issue: snapshot.fusedLikelyCause ?? snapshot.lastDiagnosis,
+        confidence: snapshot.confidenceLabel,
+        action: snapshot.recommendationText,
+        createdAt: snapshot.fusedCreatedAt
       };
-    })
-  );
+    }
+
+    if (snapshot.imageDiagnosisId) {
+      return {
+        id: snapshot.imageDiagnosisId,
+        name: snapshot.name,
+        issue: snapshot.imageDiagnosisLabel,
+        confidence: snapshot.confidenceLabel,
+        action: snapshot.recommendationText,
+        createdAt: snapshot.imageDiagnosisCreatedAt
+      };
+    }
+
+    if (snapshot.lastDiagnosis === "Pending") {
+      return null;
+    }
+
+    return {
+      id: snapshot.id,
+      name: snapshot.name,
+      issue: snapshot.lastDiagnosis,
+      confidence: snapshot.confidenceLabel,
+      action: snapshot.recommendationText,
+      createdAt: snapshot.diagnosisCreatedAt
+    };
+  });
 
   return diagnoses
     .filter(Boolean)

@@ -10,6 +10,16 @@ function mapImageDiagnosisToCard(diagnosis, plantName) {
   };
 }
 
+function mapFusedDiagnosisToCard(diagnosis, plantName) {
+  return {
+    id: diagnosis.id,
+    name: plantName,
+    issue: diagnosis.likelyCause ?? diagnosis.severity,
+    confidence: `${Math.round(diagnosis.confidence * 100)}%`,
+    action: diagnosis.nextAction ?? diagnosis.finalSummary
+  };
+}
+
 export default function DiagnosisPage() {
   const [diagnoses, setDiagnoses] = useState([]);
   const [plants, setPlants] = useState([]);
@@ -134,10 +144,28 @@ export default function DiagnosisPage() {
       }
 
       const diagnosis = await diagnosisResponse.json();
-      const diagnosisCard = mapImageDiagnosisToCard(diagnosis, selectedPlantName);
+      const fusionResponse = await fetch("http://localhost:4000/api/diagnoses/fuse", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          plantId: selectedPlantId
+        })
+      });
 
-      setDiagnoses((current) => [diagnosisCard, ...current.filter((item) => item.id !== diagnosisCard.id)]);
-      setMessage("Image uploaded and analyzed successfully.");
+      let diagnosisCard = mapImageDiagnosisToCard(diagnosis, selectedPlantName);
+
+      if (fusionResponse.ok) {
+        const fusedDiagnosis = await fusionResponse.json();
+        diagnosisCard = mapFusedDiagnosisToCard(fusedDiagnosis, selectedPlantName);
+      }
+
+      setDiagnoses((current) => [
+        diagnosisCard,
+        ...current.filter((item) => item.id !== diagnosisCard.id)
+      ]);
+      setMessage("Image uploaded, analyzed, and fused with the latest plant state.");
     } catch (error) {
       console.error("Failed to analyze image", error);
       setMessage("Image analysis failed. Check the backend and try again.");
