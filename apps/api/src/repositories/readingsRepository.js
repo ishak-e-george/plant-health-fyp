@@ -110,6 +110,19 @@ export async function getLatestPlantReading(plantId) {
   return mapReading(result.rows[0]);
 }
 
+export async function getReadingById(id) {
+  const result = await pool.query(
+    `
+      select id, plant_id, zone_id, device_id, moisture, temperature, humidity, ph, ec, nitrogen, phosphorus, potassium, reading_time, created_at
+      from sensor_readings
+      where id = $1
+    `,
+    [id]
+  );
+
+  return mapReading(result.rows[0]);
+}
+
 export async function listLatestDeviceReadings() {
   const result = await pool.query(
     `

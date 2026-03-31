@@ -28,6 +28,18 @@ This creates the first core tables:
 - `devices`
 - `sensor_readings`
 
+## Run migrations
+
+Run:
+
+```powershell
+npm.cmd --workspace apps/api run db:migrate
+```
+
+This applies later schema additions such as:
+
+- `sensor_diagnoses`
+
 ## Seed starter data
 
 Run:
