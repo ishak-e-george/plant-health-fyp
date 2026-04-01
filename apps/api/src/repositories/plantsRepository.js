@@ -3,6 +3,7 @@ import {
   getPlantMonitoringSnapshotById,
   listPlantMonitoringSnapshots
 } from "./plantMonitoringRepository.js";
+import { buildPlantExplanation } from "../services/explanationService.js";
 
 function mapPlantBase(row) {
   if (!row) {
@@ -50,6 +51,8 @@ function mapPlantDetail(snapshot) {
     return null;
   }
 
+  const explanation = buildPlantExplanation(snapshot);
+
   return {
     id: snapshot.id,
     name: snapshot.name,
@@ -60,7 +63,8 @@ function mapPlantDetail(snapshot) {
     summary: snapshot.summary,
     metrics: snapshot.metrics,
     careTips: snapshot.careTips,
-    activity: snapshot.activity
+    activity: snapshot.activity,
+    explanation
   };
 }
 

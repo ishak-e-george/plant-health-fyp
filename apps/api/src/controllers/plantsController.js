@@ -10,6 +10,7 @@ import {
   listPlantImages
 } from "../repositories/plantImagesRepository.js";
 import { getPlantMonitoringSnapshotById } from "../repositories/plantMonitoringRepository.js";
+import { buildPlantExplanation } from "../services/explanationService.js";
 import { logTimelineEvent } from "../services/plantHistoryService.js";
 
 function normalizePlantPayload(body) {
@@ -39,6 +40,17 @@ export async function getPlant(req, res) {
   }
 
   res.json(plant);
+}
+
+export async function getPlantExplanation(req, res) {
+  const snapshot = await getPlantMonitoringSnapshotById(req.params.id);
+
+  if (!snapshot) {
+    res.status(404).json({ message: "Plant not found" });
+    return;
+  }
+
+  res.json(buildPlantExplanation(snapshot));
 }
 
 export async function createPlantRecord(req, res) {

@@ -10,7 +10,14 @@ const emptyPlant = {
   summary: "",
   metrics: {},
   careTips: [],
-  activity: []
+  activity: [],
+  explanation: {
+    whatHappened: "",
+    likelyReason: "",
+    evidence: [],
+    recommendedActions: [],
+    confidenceNote: ""
+  }
 };
 
 export default function PlantDetailsPage() {
@@ -145,6 +152,46 @@ export default function PlantDetailsPage() {
               <li key={tip}>{tip}</li>
             ))}
           </ol>
+        </article>
+      </section>
+
+      <section className="content-grid">
+        <article className="panel">
+          <p className="section-kicker">Grounded explanation</p>
+          <h3>Why the system reached this result</h3>
+          <div className="activity-list">
+            <article className="activity-item">
+              <span className="activity-dot" />
+              <p>{plant.explanation.whatHappened}</p>
+            </article>
+            <article className="activity-item">
+              <span className="activity-dot" />
+              <p>{plant.explanation.likelyReason}</p>
+            </article>
+            <article className="activity-item">
+              <span className="activity-dot" />
+              <p>{plant.explanation.confidenceNote}</p>
+            </article>
+          </div>
+        </article>
+
+        <article className="panel">
+          <p className="section-kicker">Evidence and actions</p>
+          <h3>What supports this recommendation</h3>
+          <div className="activity-list">
+            {plant.explanation.evidence.map((item) => (
+              <article key={item} className="activity-item">
+                <span className="activity-dot" />
+                <p>{item}</p>
+              </article>
+            ))}
+            {plant.explanation.recommendedActions.map((item) => (
+              <article key={item} className="activity-item">
+                <span className="activity-dot" />
+                <p>{item}</p>
+              </article>
+            ))}
+          </div>
         </article>
       </section>
 
