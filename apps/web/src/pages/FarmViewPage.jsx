@@ -29,7 +29,7 @@ function ZoneTile({ zone, active, onSelect }) {
   }, [zone.color]);
 
   return (
-    <group position={zone.position} onClick={() => onSelect(zone)} onPointerOver={(event) => event.stopPropagation()}>
+    <group position={zone.position} onClick={() => onSelect(zone)}>
       <mesh>
         <boxGeometry args={[2.2, 0.3, 1.5]} />
         <meshStandardMaterial color={zone.color} roughness={0.8} />
@@ -57,7 +57,7 @@ function ZoneTile({ zone, active, onSelect }) {
 
 function Scene({ zones, selectedZone, onSelectZone }) {
   return (
-    <SceneCanvas>
+    <SceneCanvas onPointerMissed={() => onSelectZone(null)}>
       <Suspense fallback={null}>
         <GroundPlane />
         <GreenhouseShell />
@@ -79,7 +79,7 @@ function Scene({ zones, selectedZone, onSelectZone }) {
 export default function FarmViewPage() {
   const supports3d = use3dSupport();
   const [zones, setZones] = useState(fallbackZones);
-  const [selectedZone, setSelectedZone] = useState(fallbackZones[0]);
+  const [selectedZone, setSelectedZone] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -91,7 +91,6 @@ export default function FarmViewPage() {
 
         if (!ignore && payload.zones?.length) {
           setZones(payload.zones);
-          setSelectedZone(payload.zones[0]);
         }
       } catch (error) {
         console.error("Failed to load farm view", error);
@@ -121,6 +120,38 @@ export default function FarmViewPage() {
           {supports3d ? (
             <div className="scene-wrap">
               <Scene zones={zones} selectedZone={selectedZone} onSelectZone={setSelectedZone} />
+              {selectedZone ? (
+                <div className="farm-zone-overlay">
+                  <h3>{selectedZone.name}</h3>
+                  <div className="zone-health-card">
+                    <div
+                      className="zone-health-ring zone-health-ring-compact"
+                      style={{
+                        background: `radial-gradient(circle at center, #fff7e9 54%, transparent 55%), conic-gradient(#6a8c58 0 ${selectedZone.health}%, #e7dec8 ${selectedZone.health}% 100%)`
+                      }}
+                    >
+                      <strong>{selectedZone.health}%</strong>
+                      <span>health</span>
+                    </div>
+                  </div>
+                  <div className="zone-popup-stats">
+                    <article className="zone-stat">
+                      <span>Status</span>
+                      <strong>{selectedZone.status}</strong>
+                    </article>
+                    <article className="zone-stat">
+                      <span>Moisture</span>
+                      <strong>{selectedZone.moisture}</strong>
+                    </article>
+                    <article className="zone-stat">
+                      <span>Pest risk</span>
+                      <strong>{selectedZone.pest}</strong>
+                    </article>
+                  </div>
+                </div>
+              ) : (
+                <div className="farm-view-hint">Click a zone to view its details.</div>
+              )}
             </div>
           ) : (
             <div className="fallback-grid">
@@ -140,39 +171,6 @@ export default function FarmViewPage() {
             </div>
           )}
         </article>
-
-        <aside className="panel zone-panel">
-          <p className="section-kicker">Selected zone</p>
-          <h3>{selectedZone?.name}</h3>
-          <p className="muted">
-            Select a zone in the farm view to inspect its current health and risk signals.
-          </p>
-          <div className="zone-health-card">
-            <div
-              className="zone-health-ring"
-              style={{
-                background: `radial-gradient(circle at center, #fff7e9 54%, transparent 55%), conic-gradient(#6a8c58 0 ${selectedZone?.health ?? 0}%, #e7dec8 ${selectedZone?.health ?? 0}% 100%)`
-              }}
-            >
-              <strong>{selectedZone?.health}%</strong>
-              <span>health</span>
-            </div>
-          </div>
-          <div className="zone-stat-grid">
-            <article className="zone-stat">
-              <span>Status</span>
-              <strong>{selectedZone?.status}</strong>
-            </article>
-            <article className="zone-stat">
-              <span>Moisture</span>
-              <strong>{selectedZone?.moisture}</strong>
-            </article>
-            <article className="zone-stat">
-              <span>Pest risk</span>
-              <strong>{selectedZone?.pest}</strong>
-            </article>
-          </div>
-        </aside>
       </section>
     </>
   );
