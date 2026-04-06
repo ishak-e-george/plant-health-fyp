@@ -1,14 +1,41 @@
-# Flutter Client Placeholder
+# Smart Doctor Mobile
 
-Do not start here first.
+This mobile app is a thin Flutter companion client for the existing Smart Doctor backend.
 
-Build Flutter after the API shape is stable.
+## Locked MVP Scope
 
-Planned mobile flows:
+The mobile MVP should implement only these flows:
 
-- sign in
 - plant list
 - plant details
 - alerts
-- upload image
-- diagnosis results
+- image upload and diagnosis result
+
+The mobile app should stay read-heavy and reuse the existing backend as the single source of truth.
+
+## Not In Scope For The MVP
+
+- 3D views
+- weather
+- watering
+- harvest
+- auth
+- local database
+- advanced animation polish
+
+## Technical Direction
+
+- platform: Flutter
+- backend source of truth: existing Express/PostgreSQL API
+- app role: companion client, not a second full product
+
+## Recommended Build Order
+
+1. scaffold Flutter app
+2. set backend base URL config
+3. implement plant list
+4. implement plant details
+5. implement alerts
+6. implement image upload and diagnosis result
+7. verify one full mobile flow
+8. stop
