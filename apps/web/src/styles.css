@@ -25,6 +25,7 @@ a {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
 }
@@ -196,7 +197,7 @@ textarea {
 }
 
 .summary-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .summary-grid-compact {
@@ -509,6 +510,7 @@ textarea {
 }
 
 .field input,
+.field select,
 .field textarea {
   width: 100%;
   border: 1px solid #d7d2c2;
@@ -635,10 +637,48 @@ textarea {
   cursor: pointer;
 }
 
-.farm-view-grid {
+.empty-panel-state {
   display: grid;
-  grid-template-columns: 1.6fr 0.9fr;
-  gap: 18px;
+  place-items: center;
+  min-height: 260px;
+  border-radius: 18px;
+  background: #f8f5ed;
+  color: #60705f;
+  text-align: center;
+  padding: 24px;
+}
+
+.record-card-empty {
+  display: grid;
+  gap: 8px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(31, 42, 31, 0.34);
+  z-index: 30;
+}
+
+.modal-panel {
+  width: min(100%, 640px);
+}
+
+.modal-close-button {
+  padding: 10px 14px;
+}
+
+.form-grid-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.farm-view-grid {
+  display: block;
 }
 
 .scene-panel {
@@ -647,17 +687,50 @@ textarea {
 }
 
 .scene-wrap {
-  height: 100%;
-  min-height: 530px;
+  position: relative;
+  height: 530px;
   border-radius: 20px;
   overflow: hidden;
   background: linear-gradient(180deg, #efe5cb 0%, #dce7d7 100%);
 }
 
-.zone-panel {
+.scene-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.farm-zone-overlay {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  width: 240px;
   display: grid;
-  align-content: start;
-  gap: 16px;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 251, 244, 0.94);
+  border: 1px solid rgba(70, 88, 60, 0.08);
+  box-shadow: 0 16px 32px rgba(48, 63, 46, 0.14);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.farm-zone-overlay h3 {
+  margin: 0;
+}
+
+.farm-view-hint {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  max-width: 260px;
+  padding: 12px 16px;
+  border-radius: 999px;
+  background: rgba(33, 45, 35, 0.82);
+  color: #fff;
+  line-height: 1.4;
+  pointer-events: none;
 }
 
 .zone-health-card {
@@ -703,12 +776,34 @@ textarea {
 }
 
 .zone-label {
+  display: inline-block;
   padding: 8px 12px;
   border-radius: 999px;
   background: rgba(33, 45, 35, 0.86);
   color: #fff;
   font-size: 0.85rem;
   white-space: nowrap;
+  pointer-events: none;
+}
+
+.zone-health-ring-compact {
+  width: 104px;
+  height: 104px;
+  margin: 0 auto;
+}
+
+.zone-health-ring-compact strong {
+  font-size: 1.45rem;
+}
+
+.zone-popup-stats {
+  display: grid;
+  gap: 8px;
+}
+
+.zone-popup-stats .zone-stat {
+  padding: 10px 12px;
+  border-radius: 14px;
 }
 
 .fallback-grid {
@@ -766,9 +861,11 @@ textarea {
   .list-grid,
   .sensor-grid,
   .farm-view-grid,
+  .form-grid-two,
   .fallback-grid {
     grid-template-columns: 1fr;
   }
+
 }
 
 @media (max-width: 700px) {
@@ -809,6 +906,6 @@ textarea {
   }
 
   .scene-wrap {
-    min-height: 390px;
+    height: 390px;
   }
 }

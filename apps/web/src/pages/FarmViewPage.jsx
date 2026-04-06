@@ -1,23 +1,8 @@
 import { Html } from "@react-three/drei";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SceneCanvas from "../components/scene/SceneCanvas";
 import { GreenhouseShell, GroundPlane, SensorPost } from "../components/scene/ScenePrimitives";
 import use3dSupport from "../hooks/use3dSupport";
-
-const fallbackZones = [
-  {
-    id: "zone-a",
-    plantId: 1,
-    name: "Tomato Row A",
-    position: [-3.4, 0.35, -1.8],
-    color: "#d8a85a",
-    health: 72,
-    moisture: "24%",
-    pest: "Medium",
-    status: "Needs water"
-  }
-];
 
 function ZoneTile({ zone, active, onSelect }) {
   const [r, g, b] = useMemo(() => {
@@ -30,7 +15,7 @@ function ZoneTile({ zone, active, onSelect }) {
   }, [zone.color]);
 
   return (
-    <group position={zone.position} onClick={() => onSelect(zone)} onPointerOver={(event) => event.stopPropagation()}>
+    <group position={zone.position} onClick={() => onSelect(zone)}>
       <mesh>
         <boxGeometry args={[2.2, 0.3, 1.5]} />
         <meshStandardMaterial color={zone.color} roughness={0.8} />
@@ -58,7 +43,7 @@ function ZoneTile({ zone, active, onSelect }) {
 
 function Scene({ zones, selectedZone, onSelectZone }) {
   return (
-    <SceneCanvas>
+    <SceneCanvas onPointerMissed={() => onSelectZone(null)}>
       <Suspense fallback={null}>
         <GroundPlane />
         <GreenhouseShell />
@@ -78,25 +63,39 @@ function Scene({ zones, selectedZone, onSelectZone }) {
 }
 
 export default function FarmViewPage() {
-  const navigate = useNavigate();
   const supports3d = use3dSupport();
-  const [zones, setZones] = useState(fallbackZones);
-  const [selectedZone, setSelectedZone] = useState(fallbackZones[0]);
+  const [zones, setZones] = useState([]);
+  const [selectedZone, setSelectedZone] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
     async function loadFarmView() {
       try {
+        setIsLoading(true);
         const response = await fetch("http://localhost:4000/api/farm-view");
         const payload = await response.json();
 
-        if (!ignore && payload.zones?.length) {
-          setZones(payload.zones);
-          setSelectedZone(payload.zones[0]);
+        if (!response.ok) {
+          throw new Error(payload.error?.message || payload.message || "Failed to load farm view.");
+        }
+
+        if (!ignore) {
+          setZones(payload.zones ?? []);
+          setSelectedZone(null);
+          setMessage("");
         }
       } catch (error) {
         console.error("Failed to load farm view", error);
+        if (!ignore) {
+          setMessage(error.message || "Failed to load farm view.");
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -118,11 +117,49 @@ export default function FarmViewPage() {
         </div>
       </header>
 
+      {message ? <p className="muted-copy">{message}</p> : null}
+
       <section className="farm-view-grid">
         <article className="panel scene-panel">
-          {supports3d ? (
+          {isLoading ? (
+            <div className="empty-panel-state">Loading zones...</div>
+          ) : zones.length === 0 ? (
+            <div className="empty-panel-state">No zones are configured yet.</div>
+          ) : supports3d ? (
             <div className="scene-wrap">
               <Scene zones={zones} selectedZone={selectedZone} onSelectZone={setSelectedZone} />
+              {selectedZone ? (
+                <div className="farm-zone-overlay">
+                  <h3>{selectedZone.name}</h3>
+                  <div className="zone-health-card">
+                    <div
+                      className="zone-health-ring zone-health-ring-compact"
+                      style={{
+                        background: `radial-gradient(circle at center, #fff7e9 54%, transparent 55%), conic-gradient(#6a8c58 0 ${selectedZone.health}%, #e7dec8 ${selectedZone.health}% 100%)`
+                      }}
+                    >
+                      <strong>{selectedZone.health}%</strong>
+                      <span>health</span>
+                    </div>
+                  </div>
+                  <div className="zone-popup-stats">
+                    <article className="zone-stat">
+                      <span>Status</span>
+                      <strong>{selectedZone.status}</strong>
+                    </article>
+                    <article className="zone-stat">
+                      <span>Moisture</span>
+                      <strong>{selectedZone.moisture}</strong>
+                    </article>
+                    <article className="zone-stat">
+                      <span>Pest risk</span>
+                      <strong>{selectedZone.pest}</strong>
+                    </article>
+                  </div>
+                </div>
+              ) : (
+                <div className="farm-view-hint">Click a zone to view its details.</div>
+              )}
             </div>
           ) : (
             <div className="fallback-grid">
@@ -142,53 +179,6 @@ export default function FarmViewPage() {
             </div>
           )}
         </article>
-
-        <aside className="panel zone-panel">
-          <p className="section-kicker">Selected zone</p>
-          <h3>{selectedZone?.name}</h3>
-          <div className="zone-health-card">
-            <div
-              className="zone-health-ring"
-              style={{
-                background: `radial-gradient(circle at center, #fff7e9 54%, transparent 55%), conic-gradient(#6a8c58 0 ${selectedZone?.health ?? 0}%, #e7dec8 ${selectedZone?.health ?? 0}% 100%)`
-              }}
-            >
-              <strong>{selectedZone?.health}%</strong>
-              <span>health</span>
-            </div>
-          </div>
-          <div className="zone-stat-grid">
-            <article className="zone-stat">
-              <span>Status</span>
-              <strong>{selectedZone?.status}</strong>
-            </article>
-            <article className="zone-stat">
-              <span>Moisture</span>
-              <strong>{selectedZone?.moisture}</strong>
-            </article>
-            <article className="zone-stat">
-              <span>Pest risk</span>
-              <strong>{selectedZone?.pest}</strong>
-            </article>
-          </div>
-          <div className="quick-action-grid">
-            <button
-              className="quick-tile"
-              onClick={() => navigate(`/plants/${selectedZone?.plantId ?? 1}`)}
-            >
-              Open plant record
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/diagnosis")}>
-              Run diagnosis
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/pest-control")}>
-              Inspect pests
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/sensors")}>
-              View sensors
-            </button>
-          </div>
-        </aside>
       </section>
     </>
   );

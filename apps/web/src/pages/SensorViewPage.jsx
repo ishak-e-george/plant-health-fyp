@@ -1,19 +1,8 @@
 import { Html } from "@react-three/drei";
 import { Suspense, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import SceneCanvas from "../components/scene/SceneCanvas";
 import { GroundPlane } from "../components/scene/ScenePrimitives";
 import use3dSupport from "../hooks/use3dSupport";
-
-const fallbackSensors = [
-  {
-    id: "sensor-a",
-    name: "Zone A Moisture",
-    reading: "41%",
-    state: "Good",
-    position: [-3.6, 0.5, -2.8]
-  }
-];
 
 function SensorNode({ sensor, active, onSelect }) {
   const color =
@@ -48,7 +37,11 @@ function SensorNode({ sensor, active, onSelect }) {
 
 function SensorScene({ sensors, selectedSensor, onSelectSensor }) {
   return (
-    <SceneCanvas cameraPosition={[0, 7, 8]} background="#f1ede2">
+    <SceneCanvas
+      cameraPosition={[0, 7, 8]}
+      background="#f1ede2"
+      onPointerMissed={() => onSelectSensor(null)}
+    >
       <Suspense fallback={null}>
         <GroundPlane color="#d7ccb6" />
         <mesh position={[0, 0.45, 0]}>
@@ -73,25 +66,39 @@ function SensorScene({ sensors, selectedSensor, onSelectSensor }) {
 }
 
 export default function SensorViewPage() {
-  const navigate = useNavigate();
   const supports3d = use3dSupport();
-  const [sensors, setSensors] = useState(fallbackSensors);
-  const [selectedSensor, setSelectedSensor] = useState(fallbackSensors[0]);
+  const [sensors, setSensors] = useState([]);
+  const [selectedSensor, setSelectedSensor] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
     async function loadSensorView() {
       try {
+        setIsLoading(true);
         const response = await fetch("http://localhost:4000/api/sensor-view");
         const payload = await response.json();
 
-        if (!ignore && payload.sensors?.length) {
-          setSensors(payload.sensors);
-          setSelectedSensor(payload.sensors[0]);
+        if (!response.ok) {
+          throw new Error(payload.error?.message || payload.message || "Failed to load sensor view.");
+        }
+
+        if (!ignore) {
+          setSensors(payload.sensors ?? []);
+          setSelectedSensor(null);
+          setMessage("");
         }
       } catch (error) {
         console.error("Failed to load sensor view", error);
+        if (!ignore) {
+          setMessage(error.message || "Failed to load sensor view.");
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -113,15 +120,42 @@ export default function SensorViewPage() {
         </div>
       </header>
 
+      {message ? <p className="muted-copy">{message}</p> : null}
+
       <section className="farm-view-grid">
         <article className="panel scene-panel">
-          {supports3d ? (
+          {isLoading ? (
+            <div className="empty-panel-state">Loading sensor nodes...</div>
+          ) : sensors.length === 0 ? (
+            <div className="empty-panel-state">No sensor nodes are available yet.</div>
+          ) : supports3d ? (
             <div className="scene-wrap">
               <SensorScene
                 sensors={sensors}
                 selectedSensor={selectedSensor}
                 onSelectSensor={setSelectedSensor}
               />
+              {selectedSensor ? (
+                <div className="farm-zone-overlay">
+                  <h3>{selectedSensor.name}</h3>
+                  <div className="zone-popup-stats">
+                    <article className="zone-stat">
+                      <span>Reading</span>
+                      <strong>{selectedSensor.reading}</strong>
+                    </article>
+                    <article className="zone-stat">
+                      <span>State</span>
+                      <strong>{selectedSensor.state}</strong>
+                    </article>
+                    <article className="zone-stat">
+                      <span>Use</span>
+                      <strong>Live monitoring</strong>
+                    </article>
+                  </div>
+                </div>
+              ) : (
+                <div className="farm-view-hint">Click a sensor to view its details.</div>
+              )}
             </div>
           ) : (
             <div className="fallback-grid">
@@ -141,36 +175,6 @@ export default function SensorViewPage() {
             </div>
           )}
         </article>
-
-        <aside className="panel zone-panel">
-          <p className="section-kicker">Selected sensor</p>
-          <h3>{selectedSensor?.name}</h3>
-          <div className="zone-stat-grid">
-            <article className="zone-stat">
-              <span>Reading</span>
-              <strong>{selectedSensor?.reading}</strong>
-            </article>
-            <article className="zone-stat">
-              <span>State</span>
-              <strong>{selectedSensor?.state}</strong>
-            </article>
-            <article className="zone-stat">
-              <span>Use</span>
-              <strong>Live monitoring</strong>
-            </article>
-          </div>
-          <div className="quick-action-grid">
-            <button className="quick-tile" onClick={() => navigate("/sensors")}>
-              Open 2D sensors
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/farm-view")}>
-              Open farm view
-            </button>
-            <button className="quick-tile" onClick={() => navigate("/dashboard")}>
-              Back to dashboard
-            </button>
-          </div>
-        </aside>
       </section>
     </>
   );

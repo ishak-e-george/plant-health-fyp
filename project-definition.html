@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Smart Doctor Project Definition</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Arial, sans-serif;
+        margin: 48px;
+        color: #1f2f26;
+        line-height: 1.55;
+      }
+
+      h1,
+      h2 {
+        color: #22382a;
+        margin-bottom: 0.35em;
+      }
+
+      h1 {
+        font-size: 24pt;
+      }
+
+      h2 {
+        font-size: 15pt;
+        margin-top: 1.4em;
+      }
+
+      p,
+      li {
+        font-size: 11.5pt;
+      }
+
+      ul,
+      ol {
+        margin-top: 0.35em;
+        margin-bottom: 0.8em;
+        padding-left: 1.4em;
+      }
+
+      ul {
+        list-style: none;
+        padding-left: 0;
+      }
+
+      ol {
+        list-style-type: decimal;
+      }
+
+      ul li {
+        position: relative;
+        padding-left: 1.1em;
+        margin-bottom: 0.28em;
+      }
+
+      ul li::before {
+        content: "\2022";
+        position: absolute;
+        left: 0;
+        color: #22382a;
+        font-weight: 700;
+      }
+
+      .lead {
+        font-size: 12.5pt;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Project Definition</h1>
+
+    <h2>Final Title</h2>
+    <p class="lead">
+      Smart Doctor: A Multimodal Plant Monitoring and Diagnosis System with Real-Time Alerts and Plant Medical Records
+    </p>
+
+    <h2>One-Sentence Definition</h2>
+    <p>
+      Smart Doctor is a plant-care system that collects real-time sensor data from ESP32 devices, analyzes plant images, combines both sources into a unified health assessment, and delivers explanations, alerts, and plant medical history through web and mobile interfaces.
+    </p>
+
+    <h2>Current Implementation Status</h2>
+    <p>
+      The current implementation is primarily a frontend prototype with mock backend responses and hardcoded monitoring views. The remaining work focuses on backend integration, persistent PostgreSQL storage, live ESP32 ingestion, diagnosis logic, image analysis, multimodal fusion, alerting, and plant medical records features.
+    </p>
+
+    <h2>Project Purpose</h2>
+    <p>
+      The system is designed to help home gardeners and small-scale growers monitor plant condition more effectively by turning raw readings and visual symptoms into clear, actionable health information. Instead of showing only isolated values, the platform interprets sensor and image data together, explains the likely issue, recommends the next action, and stores the result as part of a long-term plant medical records system.
+    </p>
+
+    <h2>Main Technical Contribution</h2>
+    <p>
+      The core contribution of this project is the integration of sensor-based diagnosis and image-based diagnosis into one multimodal plant health assessment. Rather than relying on a single source of evidence, the system fuses environmental readings and visual analysis into a single health score, severity level, diagnosis summary, and recommended action that can be understood by non-expert users.
+    </p>
+
+    <h2>Core System Modules</h2>
+    <p>The final system is composed of six main modules:</p>
+    <ol>
+      <li>Device and ingestion layer. ESP32-based devices collect soil and environmental readings and send them to the backend.</li>
+      <li>Sensor diagnosis layer. A backend rule engine interprets values such as moisture, pH, EC, NPK, and temperature to detect risks like dehydration, nutrient imbalance, salinity stress, or heat stress.</li>
+      <li>Image diagnosis layer. Plant or leaf images are uploaded or captured and analyzed using HSV chlorosis detection and/or a pretrained plant disease or stress model.</li>
+      <li>Fusion and health scoring layer. Sensor findings and image findings are combined into one final health score, severity label, and diagnosis summary.</li>
+      <li>Explanation and recommendation layer. The backend converts diagnosis results into short, grounded explanations and recommended actions.</li>
+      <li>Monitoring, timeline, and alerts layer. The system stores plant history, diagnosis history, and alert history, then exposes them through the dashboard and mobile app.</li>
+    </ol>
+
+    <h2>System Scope</h2>
+    <p>The essential scope of the project includes the following core deliverables:</p>
+    <ul>
+      <li>plant records</li>
+      <li>ESP32 sensor ingestion</li>
+      <li>PostgreSQL storage</li>
+      <li>rule-based sensor diagnosis</li>
+      <li>image upload and image analysis</li>
+      <li>multimodal fusion logic</li>
+      <li>health score generation</li>
+      <li>alerts and notifications</li>
+      <li>plant medical records and timeline</li>
+      <li>React web dashboard</li>
+      <li>Flutter companion mobile app</li>
+    </ul>
+    <p>
+      Optional features such as automation, weather prediction, or advanced edge inference are treated as future work and should not dominate the core implementation.
+    </p>
+
+    <h2>Architecture Summary</h2>
+    <p>Each technology has a clear role in the system:</p>
+    <ul>
+      <li><strong>ESP32:</strong> collects and sends sensor/device data</li>
+      <li><strong>Backend API:</strong> validates input, stores data, runs diagnosis and fusion logic</li>
+      <li><strong>PostgreSQL:</strong> source of truth for plants, zones, devices, readings, diagnoses, alerts, and history</li>
+      <li><strong>Firebase:</strong> realtime updates and push notifications only</li>
+      <li><strong>React web app:</strong> main dashboard and analysis interface</li>
+      <li><strong>Flutter app:</strong> lightweight companion app for monitoring and alerts</li>
+    </ul>
+
+    <h2>Logical Data Flow</h2>
+    <p>
+      ESP32 and ESP32-CAM send sensor and image inputs to the backend API, where data is stored in PostgreSQL, processed by the sensor and image diagnosis layers, fused into a unified health assessment, translated into explanations and alerts, then delivered to the React dashboard and Flutter mobile app through Firebase real-time updates and notifications.
+    </p>
+
+    <h2>Evaluation Plan</h2>
+    <p>
+      The system will be evaluated by comparing sensor-only, image-only, and fused diagnosis outputs, as well as by measuring alert responsiveness, data-ingestion reliability, and usefulness of recommendations.
+    </p>
+
+    <h2>Farm View Definition</h2>
+    <p>
+      Farm View is a visual monitoring interface built on predefined zones or known plant locations. It does not depend on AI to generate the spatial layout. Instead, zone position and mapping are configured in the system, while the displayed health state is generated by backend fusion of sensor and image findings. This makes the visualization reliable, explainable, and suitable for the project scope.
+    </p>
+
+    <h2>Why This Version Is Strong</h2>
+    <p>This project is strong because it combines:</p>
+    <ul>
+      <li>IoT data acquisition</li>
+      <li>image-based plant inspection</li>
+      <li>multimodal diagnosis fusion</li>
+      <li>explainable recommendations</li>
+      <li>long-term plant medical history</li>
+      <li>user-focused monitoring interfaces</li>
+    </ul>
+    <p>
+      Its uniqueness comes from not only detecting problems, but combining multiple evidence sources into one explainable plant health result and preserving diagnosis over time through meaningful plant medical records and case history.
+    </p>
+
+    <h2>Recommended Final Positioning</h2>
+    <p>
+      The project should be presented as a multimodal decision-support system for plant care, with fusion, explanation, and plant health history as its defining features. This is more realistic, more defensible, and more academically distinctive than presenting it as a generic smart farming dashboard or an AI-only plant detector.
+    </p>
+  </body>
+</html>
