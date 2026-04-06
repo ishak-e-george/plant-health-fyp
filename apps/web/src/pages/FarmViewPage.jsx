@@ -4,20 +4,6 @@ import SceneCanvas from "../components/scene/SceneCanvas";
 import { GreenhouseShell, GroundPlane, SensorPost } from "../components/scene/ScenePrimitives";
 import use3dSupport from "../hooks/use3dSupport";
 
-const fallbackZones = [
-  {
-    id: "zone-a",
-    plantId: 1,
-    name: "Tomato Row A",
-    position: [-3.4, 0.35, -1.8],
-    color: "#d8a85a",
-    health: 72,
-    moisture: "24%",
-    pest: "Medium",
-    status: "Needs water"
-  }
-];
-
 function ZoneTile({ zone, active, onSelect }) {
   const [r, g, b] = useMemo(() => {
     const hex = zone.color.replace("#", "");
@@ -78,22 +64,38 @@ function Scene({ zones, selectedZone, onSelectZone }) {
 
 export default function FarmViewPage() {
   const supports3d = use3dSupport();
-  const [zones, setZones] = useState(fallbackZones);
+  const [zones, setZones] = useState([]);
   const [selectedZone, setSelectedZone] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
     async function loadFarmView() {
       try {
+        setIsLoading(true);
         const response = await fetch("http://localhost:4000/api/farm-view");
         const payload = await response.json();
 
-        if (!ignore && payload.zones?.length) {
-          setZones(payload.zones);
+        if (!response.ok) {
+          throw new Error(payload.error?.message || payload.message || "Failed to load farm view.");
+        }
+
+        if (!ignore) {
+          setZones(payload.zones ?? []);
+          setSelectedZone(null);
+          setMessage("");
         }
       } catch (error) {
         console.error("Failed to load farm view", error);
+        if (!ignore) {
+          setMessage(error.message || "Failed to load farm view.");
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -115,9 +117,15 @@ export default function FarmViewPage() {
         </div>
       </header>
 
+      {message ? <p className="muted-copy">{message}</p> : null}
+
       <section className="farm-view-grid">
         <article className="panel scene-panel">
-          {supports3d ? (
+          {isLoading ? (
+            <div className="empty-panel-state">Loading zones...</div>
+          ) : zones.length === 0 ? (
+            <div className="empty-panel-state">No zones are configured yet.</div>
+          ) : supports3d ? (
             <div className="scene-wrap">
               <Scene zones={zones} selectedZone={selectedZone} onSelectZone={setSelectedZone} />
               {selectedZone ? (

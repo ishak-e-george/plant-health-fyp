@@ -6,13 +6,14 @@ import {
   listZones,
   updateZoneRecord
 } from "../controllers/zonesController.js";
+import { asyncHandler } from "../utils/http.js";
 
 const router = Router();
 
-router.get("/", listZones);
-router.post("/", createZoneRecord);
-router.get("/:id", getZone);
-router.put("/:id", updateZoneRecord);
-router.delete("/:id", deleteZoneRecord);
+router.get("/", asyncHandler(listZones));
+router.post("/", asyncHandler(createZoneRecord));
+router.get("/:id", asyncHandler(getZone));
+router.put("/:id", asyncHandler(updateZoneRecord));
+router.delete("/:id", asyncHandler(deleteZoneRecord));
 
 export default router;

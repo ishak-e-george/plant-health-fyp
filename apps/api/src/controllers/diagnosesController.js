@@ -19,14 +19,19 @@ import { fuseDiagnoses } from "../services/fusionService.js";
 import { diagnosePlantImage } from "../services/imageDiagnosisService.js";
 import { createAlertIfNeeded, logTimelineEvent } from "../services/plantHistoryService.js";
 import { diagnoseSensorReading } from "../services/sensorDiagnosisService.js";
+import {
+  notFound,
+  requireOneOf,
+  requireUuid
+} from "../utils/http.js";
 
 export async function runSensorDiagnosis(req, res) {
-  const { plantId, readingId } = req.body;
+  const plantId = req.body.plantId ? requireUuid(req.body.plantId, "plantId") : null;
+  const readingId = req.body.readingId ? requireUuid(req.body.readingId, "readingId") : null;
 
-  if (!plantId && !readingId) {
-    res.status(400).json({ message: "plantId or readingId is required" });
-    return;
-  }
+  requireOneOf([plantId, readingId], "plantId or readingId is required.", {
+    fields: ["plantId", "readingId"]
+  });
 
   let reading = null;
 
@@ -37,8 +42,7 @@ export async function runSensorDiagnosis(req, res) {
   }
 
   if (!reading) {
-    res.status(404).json({ message: "No sensor reading found for diagnosis" });
-    return;
+    throw notFound("No sensor reading found for diagnosis.");
   }
 
   const diagnosis = diagnoseSensorReading(reading);
@@ -70,42 +74,41 @@ export async function runSensorDiagnosis(req, res) {
 }
 
 export async function getLatestDiagnosis(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
-  const fusedDiagnosis = await getLatestFusedDiagnosisByPlantId(req.params.id);
+  const fusedDiagnosis = await getLatestFusedDiagnosisByPlantId(plantId);
 
   if (fusedDiagnosis) {
     res.json(fusedDiagnosis);
     return;
   }
 
-  const diagnosis = await getLatestDiagnosisByPlantId(req.params.id);
+  const diagnosis = await getLatestDiagnosisByPlantId(plantId);
 
   if (!diagnosis) {
-    res.status(404).json({ message: "No diagnosis found for this plant" });
-    return;
+    throw notFound("No diagnosis found for this plant.");
   }
 
   res.json(diagnosis);
 }
 
 export async function getDiagnosisHistory(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   const [sensorDiagnoses, fusedDiagnoses, imageDiagnoses] = await Promise.all([
-    listDiagnosesByPlantId(req.params.id),
-    listFusedDiagnosesByPlantId(req.params.id),
-    listPlantImages(req.params.id)
+    listDiagnosesByPlantId(plantId),
+    listFusedDiagnosesByPlantId(plantId),
+    listPlantImages(plantId)
   ]);
 
   res.json({
@@ -123,12 +126,12 @@ export async function getDiagnosisHistory(req, res) {
 }
 
 export async function runImageDiagnosis(req, res) {
-  const { plantId, imageId } = req.body;
+  const plantId = req.body.plantId ? requireUuid(req.body.plantId, "plantId") : null;
+  const imageId = req.body.imageId ? requireUuid(req.body.imageId, "imageId") : null;
 
-  if (!plantId && !imageId) {
-    res.status(400).json({ message: "plantId or imageId is required" });
-    return;
-  }
+  requireOneOf([plantId, imageId], "plantId or imageId is required.", {
+    fields: ["plantId", "imageId"]
+  });
 
   let image = null;
 
@@ -140,8 +143,7 @@ export async function runImageDiagnosis(req, res) {
   }
 
   if (!image) {
-    res.status(404).json({ message: "No plant image found for diagnosis" });
-    return;
+    throw notFound("No plant image found for diagnosis.");
   }
 
   const analysis = await diagnosePlantImage(`.${image.imageUrl}`);
@@ -179,36 +181,29 @@ export async function runImageDiagnosis(req, res) {
 }
 
 export async function getLatestImageDiagnosis(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
-  const diagnosis = await getLatestImageDiagnosisByPlantId(req.params.id);
+  const diagnosis = await getLatestImageDiagnosisByPlantId(plantId);
 
   if (!diagnosis) {
-    res.status(404).json({ message: "No image diagnosis found for this plant" });
-    return;
+    throw notFound("No image diagnosis found for this plant.");
   }
 
   res.json(diagnosis);
 }
 
 export async function runFusionDiagnosis(req, res) {
-  const { plantId } = req.body;
-
-  if (!plantId) {
-    res.status(400).json({ message: "plantId is required" });
-    return;
-  }
+  const plantId = requireUuid(req.body.plantId, "plantId");
 
   const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   const [sensorDiagnosis, imageDiagnosis, latestReading] = await Promise.all([
@@ -218,8 +213,7 @@ export async function runFusionDiagnosis(req, res) {
   ]);
 
   if (!sensorDiagnosis && !imageDiagnosis) {
-    res.status(404).json({ message: "No sensor or image diagnosis found for fusion" });
-    return;
+    throw notFound("No sensor or image diagnosis found for fusion.");
   }
 
   const fused = fuseDiagnoses({
@@ -259,18 +253,17 @@ export async function runFusionDiagnosis(req, res) {
 }
 
 export async function getLatestFusedDiagnosis(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
-  const diagnosis = await getLatestFusedDiagnosisByPlantId(req.params.id);
+  const diagnosis = await getLatestFusedDiagnosisByPlantId(plantId);
 
   if (!diagnosis) {
-    res.status(404).json({ message: "No fused diagnosis found for this plant" });
-    return;
+    throw notFound("No fused diagnosis found for this plant.");
   }
 
   res.json(diagnosis);

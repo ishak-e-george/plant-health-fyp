@@ -2,6 +2,7 @@ import cors from "cors";
 import express from "express";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import apiRoutes from "./routes/index.js";
 
 export function createApp() {
@@ -13,6 +14,8 @@ export function createApp() {
   app.use(express.json());
   app.use("/uploads", express.static(uploadsDir));
   app.use("/api", apiRoutes);
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }

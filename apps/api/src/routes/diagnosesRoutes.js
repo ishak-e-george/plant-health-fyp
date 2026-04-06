@@ -8,15 +8,16 @@ import {
   runImageDiagnosis,
   runSensorDiagnosis
 } from "../controllers/diagnosesController.js";
+import { asyncHandler } from "../utils/http.js";
 
 const router = Router();
 
-router.post("/diagnoses/sensor", runSensorDiagnosis);
-router.post("/diagnoses/image", runImageDiagnosis);
-router.post("/diagnoses/fuse", runFusionDiagnosis);
-router.get("/plants/:id/diagnoses/latest", getLatestDiagnosis);
-router.get("/plants/:id/diagnoses/history", getDiagnosisHistory);
-router.get("/plants/:id/image-diagnoses/latest", getLatestImageDiagnosis);
-router.get("/plants/:id/fused-diagnoses/latest", getLatestFusedDiagnosis);
+router.post("/diagnoses/sensor", asyncHandler(runSensorDiagnosis));
+router.post("/diagnoses/image", asyncHandler(runImageDiagnosis));
+router.post("/diagnoses/fuse", asyncHandler(runFusionDiagnosis));
+router.get("/plants/:id/diagnoses/latest", asyncHandler(getLatestDiagnosis));
+router.get("/plants/:id/diagnoses/history", asyncHandler(getDiagnosisHistory));
+router.get("/plants/:id/image-diagnoses/latest", asyncHandler(getLatestImageDiagnosis));
+router.get("/plants/:id/fused-diagnoses/latest", asyncHandler(getLatestFusedDiagnosis));
 
 export default router;

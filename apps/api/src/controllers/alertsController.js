@@ -1,24 +1,24 @@
 import { getPlantById } from "../repositories/plantsRepository.js";
 import { listAlertsByPlantId, markAlertAsRead } from "../repositories/alertsRepository.js";
+import { notFound, requireUuid } from "../utils/http.js";
 
 export async function getPlantAlerts(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
-  const alerts = await listAlertsByPlantId(req.params.id);
+  const alerts = await listAlertsByPlantId(plantId);
   res.json(alerts);
 }
 
 export async function readAlert(req, res) {
-  const alert = await markAlertAsRead(req.params.id);
+  const alert = await markAlertAsRead(requireUuid(req.params.id, "alert id"));
 
   if (!alert) {
-    res.status(404).json({ message: "Alert not found" });
-    return;
+    throw notFound("Alert not found.");
   }
 
   res.json(alert);

@@ -10,16 +10,17 @@ import {
   updatePlantRecord
 } from "../controllers/plantsController.js";
 import { plantImageUpload } from "../middleware/uploadMiddleware.js";
+import { asyncHandler } from "../utils/http.js";
 
 const router = Router();
 
-router.get("/", listPlants);
-router.post("/", createPlantRecord);
-router.get("/:id", getPlant);
-router.get("/:id/explanation", getPlantExplanation);
-router.get("/:id/images", getPlantImages);
-router.post("/:id/images", plantImageUpload.single("image"), uploadPlantImage);
-router.put("/:id", updatePlantRecord);
-router.delete("/:id", deletePlantRecord);
+router.get("/", asyncHandler(listPlants));
+router.post("/", asyncHandler(createPlantRecord));
+router.get("/:id", asyncHandler(getPlant));
+router.get("/:id/explanation", asyncHandler(getPlantExplanation));
+router.get("/:id/images", asyncHandler(getPlantImages));
+router.post("/:id/images", plantImageUpload.single("image"), asyncHandler(uploadPlantImage));
+router.put("/:id", asyncHandler(updatePlantRecord));
+router.delete("/:id", asyncHandler(deletePlantRecord));
 
 export default router;

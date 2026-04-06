@@ -2,16 +2,6 @@ import { pool } from "../db/pool.js";
 import { countUnreadAlerts, listUnreadAlerts } from "./alertsRepository.js";
 import { listPlantMonitoringSnapshots } from "./plantMonitoringRepository.js";
 
-const fallbackTrend = [
-  { day: "Mon", value: 62 },
-  { day: "Tue", value: 58 },
-  { day: "Wed", value: 55 },
-  { day: "Thu", value: 51 },
-  { day: "Fri", value: 49 },
-  { day: "Sat", value: 53 },
-  { day: "Sun", value: 57 }
-];
-
 function buildAlerts(alerts) {
   return alerts.slice(0, 3).map((alert) => ({
     id: alert.id,
@@ -85,8 +75,15 @@ function buildHealthOverview(snapshots) {
   };
 }
 
+function buildMoistureTrend(rows) {
+  return rows.map((row) => ({
+    day: new Date(row.day).toLocaleDateString(undefined, { weekday: "short" }),
+    value: Math.max(0, Math.min(100, Math.round(Number(row.moisture_average))))
+  }));
+}
+
 export async function getDashboardData() {
-  const [snapshots, devicesResult, unreadAlerts, unreadAlertCount] = await Promise.all([
+  const [snapshots, devicesResult, unreadAlerts, unreadAlertCount, moistureTrendResult] = await Promise.all([
     listPlantMonitoringSnapshots(),
     pool.query(
       `
@@ -95,21 +92,34 @@ export async function getDashboardData() {
       `
     ),
     listUnreadAlerts(10),
-    countUnreadAlerts()
+    countUnreadAlerts(),
+    pool.query(
+      `
+        select
+          date_trunc('day', reading_time) as day,
+          avg(moisture) as moisture_average
+        from sensor_readings
+        where moisture is not null
+          and reading_time >= now() - interval '7 days'
+        group by 1
+        order by 1 asc
+      `
+    )
   ]);
 
   const alerts = buildAlerts(unreadAlerts);
   const diagnoses = buildDiagnoses(snapshots);
   const healthOverview = buildHealthOverview(snapshots);
+  const moistureTrend = buildMoistureTrend(moistureTrendResult.rows);
 
   return {
     metrics: {
       sensorNodes: devicesResult.rowCount,
       trackedPlants: snapshots.length,
       openAlerts: unreadAlertCount,
-      waterUsedToday: "0 L"
+      waterUsedToday: "Not tracked yet"
     },
-    moistureTrend: fallbackTrend,
+    moistureTrend,
     tasks: buildTasks(snapshots),
     alerts,
     diagnoses,

@@ -4,11 +4,12 @@ import {
   getPlantReadings,
   ingestReading
 } from "../controllers/readingsController.js";
+import { asyncHandler } from "../utils/http.js";
 
 const router = Router();
 
-router.post("/devices/ingest", ingestReading);
-router.get("/plants/:id/readings", getPlantReadings);
-router.get("/plants/:id/latest-reading", getLatestReadingForPlant);
+router.post("/devices/ingest", asyncHandler(ingestReading));
+router.get("/plants/:id/readings", asyncHandler(getPlantReadings));
+router.get("/plants/:id/latest-reading", asyncHandler(getLatestReadingForPlant));
 
 export default router;

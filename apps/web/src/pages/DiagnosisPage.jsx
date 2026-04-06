@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function mapImageDiagnosisToCard(diagnosis, plantName) {
   return {
@@ -23,6 +23,7 @@ function mapFusedDiagnosisToCard(diagnosis, plantName) {
 export default function DiagnosisPage() {
   const [diagnoses, setDiagnoses] = useState([]);
   const [plants, setPlants] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [selectedPlantId, setSelectedPlantId] = useState("");
   const [selectedPlantName, setSelectedPlantName] = useState("");
   const [selectedImage, setSelectedImage] = useState(null);
@@ -30,12 +31,14 @@ export default function DiagnosisPage() {
   const [imageName, setImageName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     let ignore = false;
 
     async function loadPageData() {
       try {
+        setIsLoading(true);
         const [diagnosesResponse, plantsResponse] = await Promise.all([
           fetch("http://localhost:4000/api/diagnoses"),
           fetch("http://localhost:4000/api/plants")
@@ -46,6 +49,16 @@ export default function DiagnosisPage() {
           plantsResponse.json()
         ]);
 
+        if (!diagnosesResponse.ok || !plantsResponse.ok) {
+          throw new Error(
+            diagnosesPayload.error?.message ||
+              diagnosesPayload.message ||
+              plantsPayload.error?.message ||
+              plantsPayload.message ||
+              "Failed to load diagnosis data."
+          );
+        }
+
         if (!ignore) {
           setDiagnoses(diagnosesPayload);
           setPlants(plantsPayload);
@@ -54,9 +67,18 @@ export default function DiagnosisPage() {
             setSelectedPlantId(plantsPayload[0].id);
             setSelectedPlantName(plantsPayload[0].name);
           }
+
+          setMessage("");
         }
       } catch (error) {
         console.error("Failed to load diagnosis page data", error);
+        if (!ignore) {
+          setMessage(error.message || "Failed to load diagnosis page data.");
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -124,7 +146,8 @@ export default function DiagnosisPage() {
       );
 
       if (!uploadResponse.ok) {
-        throw new Error("Image upload failed");
+        const uploadPayload = await uploadResponse.json();
+        throw new Error(uploadPayload.error?.message || uploadPayload.message || "Image upload failed.");
       }
 
       const uploadedImage = await uploadResponse.json();
@@ -140,7 +163,10 @@ export default function DiagnosisPage() {
       });
 
       if (!diagnosisResponse.ok) {
-        throw new Error("Image diagnosis failed");
+        const diagnosisPayload = await diagnosisResponse.json();
+        throw new Error(
+          diagnosisPayload.error?.message || diagnosisPayload.message || "Image diagnosis failed."
+        );
       }
 
       const diagnosis = await diagnosisResponse.json();
@@ -184,7 +210,11 @@ export default function DiagnosisPage() {
         </div>
 
         <div className="topbar-actions">
-          <button className="primary-button" disabled={isSubmitting}>
+          <button
+            className="primary-button"
+            disabled={isSubmitting || plants.length === 0}
+            onClick={() => fileInputRef.current?.click()}
+          >
             {isSubmitting ? "Analyzing..." : "Upload image"}
           </button>
         </div>
@@ -212,7 +242,7 @@ export default function DiagnosisPage() {
                 rows="3"
                 placeholder="Yellow leaves, dry soil, spots"
                 readOnly
-                value="Image analysis uses the uploaded photo first. Sensor fusion comes in the next phase."
+                value="Upload an image to run image diagnosis, then the page attempts fusion with the latest plant state."
               />
             </label>
             <label className="upload-card" htmlFor="plant-image">
@@ -221,6 +251,7 @@ export default function DiagnosisPage() {
                 type="file"
                 accept="image/*"
                 className="file-input"
+                ref={fileInputRef}
                 onChange={handleImageChange}
               />
               <span className="upload-title">Upload a plant photo</span>
@@ -232,7 +263,11 @@ export default function DiagnosisPage() {
               </div>
             ) : null}
             {message ? <p className="muted-copy">{message}</p> : null}
-            <button className="primary-button form-button" type="submit" disabled={isSubmitting}>
+            <button
+              className="primary-button form-button"
+              type="submit"
+              disabled={isSubmitting || plants.length === 0}
+            >
               {isSubmitting ? "Analyzing image..." : "Analyze plant"}
             </button>
           </form>
@@ -242,19 +277,25 @@ export default function DiagnosisPage() {
           <p className="section-kicker">Latest results</p>
           <h3>Recent diagnoses</h3>
           <div className="diagnosis-stack">
-            {diagnoses.map((item) => (
-              <article key={item.id} className="diagnosis-item">
-                <div className="diagnosis-topline">
-                  <h4>{item.name}</h4>
-                  <span className="confidence">{item.confidence}</span>
-                </div>
-                <p className="diagnosis-issue">{item.issue}</p>
-                <div className="severity-row">
-                  <span className="severity-pill severity-medium">Action needed</span>
-                  <span className="muted-copy">{item.action}</span>
-                </div>
-              </article>
-            ))}
+            {isLoading ? (
+              <p className="muted-copy">Loading diagnoses...</p>
+            ) : diagnoses.length === 0 ? (
+              <p className="muted-copy">No diagnoses have been generated yet.</p>
+            ) : (
+              diagnoses.map((item) => (
+                <article key={item.id} className="diagnosis-item">
+                  <div className="diagnosis-topline">
+                    <h4>{item.name}</h4>
+                    <span className="confidence">{item.confidence}</span>
+                  </div>
+                  <p className="diagnosis-issue">{item.issue}</p>
+                  <div className="severity-row">
+                    <span className="severity-pill severity-medium">Action needed</span>
+                    <span className="muted-copy">{item.action}</span>
+                  </div>
+                </article>
+              ))
+            )}
           </div>
         </article>
       </section>

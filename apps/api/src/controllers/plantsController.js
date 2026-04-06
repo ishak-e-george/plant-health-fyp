@@ -12,17 +12,26 @@ import {
 import { getPlantMonitoringSnapshotById } from "../repositories/plantMonitoringRepository.js";
 import { buildPlantExplanation } from "../services/explanationService.js";
 import { logTimelineEvent } from "../services/plantHistoryService.js";
+import {
+  badRequest,
+  notFound,
+  optionalObject,
+  optionalString,
+  optionalUuid,
+  requireNonEmptyString,
+  requireUuid
+} from "../utils/http.js";
 
 function normalizePlantPayload(body) {
   return {
-    userId: body.userId,
-    zoneId: body.zoneId,
-    name: body.name ?? body.plantName,
-    species: body.species,
-    variety: body.variety,
-    location: body.location,
-    plantedAt: body.plantedAt,
-    targetRanges: body.targetRanges ?? body.target_ranges_json ?? {}
+    userId: optionalUuid(body.userId, "userId"),
+    zoneId: optionalUuid(body.zoneId, "zoneId"),
+    name: requireNonEmptyString(body.name ?? body.plantName, "Plant name"),
+    species: optionalString(body.species, "species"),
+    variety: optionalString(body.variety, "variety"),
+    location: optionalString(body.location, "location"),
+    plantedAt: optionalString(body.plantedAt, "plantedAt"),
+    targetRanges: optionalObject(body.targetRanges ?? body.target_ranges_json, "targetRanges", {})
   };
 }
 
@@ -32,22 +41,20 @@ export async function listPlants(_req, res) {
 }
 
 export async function getPlant(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plant = await getPlantById(requireUuid(req.params.id, "plant id"));
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   res.json(plant);
 }
 
 export async function getPlantExplanation(req, res) {
-  const snapshot = await getPlantMonitoringSnapshotById(req.params.id);
+  const snapshot = await getPlantMonitoringSnapshotById(requireUuid(req.params.id, "plant id"));
 
   if (!snapshot) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   res.json(buildPlantExplanation(snapshot));
@@ -56,56 +63,43 @@ export async function getPlantExplanation(req, res) {
 export async function createPlantRecord(req, res) {
   const payload = normalizePlantPayload(req.body);
 
-  if (!payload.name) {
-    res.status(400).json({ message: "Plant name is required" });
-    return;
-  }
-
   const plant = await createPlant(payload);
   res.status(201).json(plant);
 }
 
 export async function updatePlantRecord(req, res) {
-  const existingPlant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const existingPlant = await getPlantById(plantId);
 
   if (!existingPlant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   const payload = normalizePlantPayload({ ...existingPlant, ...req.body });
 
-  if (!payload.name) {
-    res.status(400).json({ message: "Plant name is required" });
-    return;
-  }
-
-  const plant = await updatePlant(req.params.id, payload);
+  const plant = await updatePlant(plantId, payload);
   res.json(plant);
 }
 
 export async function deletePlantRecord(req, res) {
-  const deleted = await deletePlant(req.params.id);
+  const deleted = await deletePlant(requireUuid(req.params.id, "plant id"));
 
   if (!deleted) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   res.status(204).send();
 }
 
 export async function uploadPlantImage(req, res) {
-  const plant = await getPlantMonitoringSnapshotById(req.params.id);
+  const plant = await getPlantMonitoringSnapshotById(requireUuid(req.params.id, "plant id"));
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
   if (!req.file) {
-    res.status(400).json({ message: "Image file is required" });
-    return;
+    throw badRequest("Image file is required.", { field: "image" });
   }
 
   const image = await createPlantImage({
@@ -128,13 +122,13 @@ export async function uploadPlantImage(req, res) {
 }
 
 export async function getPlantImages(req, res) {
-  const plant = await getPlantMonitoringSnapshotById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantMonitoringSnapshotById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
-  const images = await listPlantImages(req.params.id);
+  const images = await listPlantImages(plantId);
   res.json(images);
 }

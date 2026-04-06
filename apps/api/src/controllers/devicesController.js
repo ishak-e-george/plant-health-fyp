@@ -5,15 +5,23 @@ import {
   listDevices as listDevicesFromDb,
   updateDevice
 } from "../repositories/devicesRepository.js";
+import {
+  notFound,
+  optionalString,
+  optionalUuid,
+  requireNonEmptyString,
+  requireUuid
+} from "../utils/http.js";
 
 function normalizeDevicePayload(body) {
   return {
-    userId: body.userId,
-    zoneId: body.zoneId,
-    plantId: body.plantId,
-    name: body.name ?? body.deviceName,
-    espIdentifier: body.espIdentifier,
-    type: body.type ?? body.deviceType
+    userId: optionalUuid(body.userId, "userId"),
+    zoneId: optionalUuid(body.zoneId, "zoneId"),
+    plantId: optionalUuid(body.plantId, "plantId"),
+    name: requireNonEmptyString(body.name ?? body.deviceName, "Device name"),
+    espIdentifier: requireNonEmptyString(body.espIdentifier, "espIdentifier"),
+    type: requireNonEmptyString(body.type ?? body.deviceType, "Device type"),
+    notes: optionalString(body.notes, "notes")
   };
 }
 
@@ -23,11 +31,10 @@ export async function listDevices(_req, res) {
 }
 
 export async function getDevice(req, res) {
-  const device = await getDeviceById(req.params.id);
+  const device = await getDeviceById(requireUuid(req.params.id, "device id"));
 
   if (!device) {
-    res.status(404).json({ message: "Device not found" });
-    return;
+    throw notFound("Device not found.");
   }
 
   res.json(device);
@@ -36,44 +43,29 @@ export async function getDevice(req, res) {
 export async function createDeviceRecord(req, res) {
   const payload = normalizeDevicePayload(req.body);
 
-  if (!payload.name || !payload.espIdentifier || !payload.type) {
-    res.status(400).json({
-      message: "Device name, espIdentifier, and type are required"
-    });
-    return;
-  }
-
   const device = await createDevice(payload);
   res.status(201).json(device);
 }
 
 export async function updateDeviceRecord(req, res) {
-  const existingDevice = await getDeviceById(req.params.id);
+  const deviceId = requireUuid(req.params.id, "device id");
+  const existingDevice = await getDeviceById(deviceId);
 
   if (!existingDevice) {
-    res.status(404).json({ message: "Device not found" });
-    return;
+    throw notFound("Device not found.");
   }
 
   const payload = normalizeDevicePayload({ ...existingDevice, ...req.body });
 
-  if (!payload.name || !payload.espIdentifier || !payload.type) {
-    res.status(400).json({
-      message: "Device name, espIdentifier, and type are required"
-    });
-    return;
-  }
-
-  const device = await updateDevice(req.params.id, payload);
+  const device = await updateDevice(deviceId, payload);
   res.json(device);
 }
 
 export async function deleteDeviceRecord(req, res) {
-  const deleted = await deleteDevice(req.params.id);
+  const deleted = await deleteDevice(requireUuid(req.params.id, "device id"));
 
   if (!deleted) {
-    res.status(404).json({ message: "Device not found" });
-    return;
+    throw notFound("Device not found.");
   }
 
   res.status(204).send();

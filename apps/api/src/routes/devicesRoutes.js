@@ -6,13 +6,14 @@ import {
   listDevices,
   updateDeviceRecord
 } from "../controllers/devicesController.js";
+import { asyncHandler } from "../utils/http.js";
 
 const router = Router();
 
-router.get("/", listDevices);
-router.post("/", createDeviceRecord);
-router.get("/:id", getDevice);
-router.put("/:id", updateDeviceRecord);
-router.delete("/:id", deleteDeviceRecord);
+router.get("/", asyncHandler(listDevices));
+router.post("/", asyncHandler(createDeviceRecord));
+router.get("/:id", asyncHandler(getDevice));
+router.put("/:id", asyncHandler(updateDeviceRecord));
+router.delete("/:id", asyncHandler(deleteDeviceRecord));
 
 export default router;

@@ -4,16 +4,6 @@ import SceneCanvas from "../components/scene/SceneCanvas";
 import { GroundPlane } from "../components/scene/ScenePrimitives";
 import use3dSupport from "../hooks/use3dSupport";
 
-const fallbackSensors = [
-  {
-    id: "sensor-a",
-    name: "Zone A Moisture",
-    reading: "41%",
-    state: "Good",
-    position: [-3.6, 0.5, -2.8]
-  }
-];
-
 function SensorNode({ sensor, active, onSelect }) {
   const color =
     sensor.state === "Low" || sensor.state === "Refill soon"
@@ -77,22 +67,38 @@ function SensorScene({ sensors, selectedSensor, onSelectSensor }) {
 
 export default function SensorViewPage() {
   const supports3d = use3dSupport();
-  const [sensors, setSensors] = useState(fallbackSensors);
+  const [sensors, setSensors] = useState([]);
   const [selectedSensor, setSelectedSensor] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
     async function loadSensorView() {
       try {
+        setIsLoading(true);
         const response = await fetch("http://localhost:4000/api/sensor-view");
         const payload = await response.json();
 
-        if (!ignore && payload.sensors?.length) {
-          setSensors(payload.sensors);
+        if (!response.ok) {
+          throw new Error(payload.error?.message || payload.message || "Failed to load sensor view.");
+        }
+
+        if (!ignore) {
+          setSensors(payload.sensors ?? []);
+          setSelectedSensor(null);
+          setMessage("");
         }
       } catch (error) {
         console.error("Failed to load sensor view", error);
+        if (!ignore) {
+          setMessage(error.message || "Failed to load sensor view.");
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -114,9 +120,15 @@ export default function SensorViewPage() {
         </div>
       </header>
 
+      {message ? <p className="muted-copy">{message}</p> : null}
+
       <section className="farm-view-grid">
         <article className="panel scene-panel">
-          {supports3d ? (
+          {isLoading ? (
+            <div className="empty-panel-state">Loading sensor nodes...</div>
+          ) : sensors.length === 0 ? (
+            <div className="empty-panel-state">No sensor nodes are available yet.</div>
+          ) : supports3d ? (
             <div className="scene-wrap">
               <SensorScene
                 sensors={sensors}

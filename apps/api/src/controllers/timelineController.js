@@ -1,14 +1,15 @@
 import { getPlantById } from "../repositories/plantsRepository.js";
 import { listTimelineEventsByPlantId } from "../repositories/timelineRepository.js";
+import { notFound, requireUuid } from "../utils/http.js";
 
 export async function getPlantTimeline(req, res) {
-  const plant = await getPlantById(req.params.id);
+  const plantId = requireUuid(req.params.id, "plant id");
+  const plant = await getPlantById(plantId);
 
   if (!plant) {
-    res.status(404).json({ message: "Plant not found" });
-    return;
+    throw notFound("Plant not found.");
   }
 
-  const events = await listTimelineEventsByPlantId(req.params.id);
+  const events = await listTimelineEventsByPlantId(plantId);
   res.json(events);
 }

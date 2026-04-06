@@ -23,6 +23,7 @@ const emptyPlant = {
 export default function PlantDetailsPage() {
   const { plantId } = useParams();
   const [plant, setPlant] = useState(emptyPlant);
+  const [isLoading, setIsLoading] = useState(true);
   const [alerts, setAlerts] = useState([]);
   const [timeline, setTimeline] = useState([]);
   const [history, setHistory] = useState({
@@ -30,12 +31,15 @@ export default function PlantDetailsPage() {
     fusedDiagnoses: [],
     imageDiagnoses: []
   });
+  const [isRunningDiagnosis, setIsRunningDiagnosis] = useState(false);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     let ignore = false;
 
     async function loadPlantRecord() {
       try {
+        setIsLoading(true);
         const [plantResponse, alertsResponse, timelineResponse, historyResponse] = await Promise.all([
           fetch(`http://localhost:4000/api/plants/${plantId}`),
           fetch(`http://localhost:4000/api/plants/${plantId}/alerts`),
@@ -50,14 +54,30 @@ export default function PlantDetailsPage() {
           historyResponse.json()
         ]);
 
+        if (!plantResponse.ok) {
+          throw new Error(plantPayload.error?.message || plantPayload.message || "Failed to load plant details.");
+        }
+
+        if (!alertsResponse.ok || !timelineResponse.ok || !historyResponse.ok) {
+          throw new Error("Failed to load related plant history.");
+        }
+
         if (!ignore) {
           setPlant(plantPayload);
           setAlerts(alertsPayload);
           setTimeline(timelinePayload);
           setHistory(historyPayload);
+          setMessage("");
         }
       } catch (error) {
         console.error("Failed to load plant details", error);
+        if (!ignore) {
+          setMessage(error.message || "Failed to load plant details from the backend.");
+        }
+      } finally {
+        if (!ignore) {
+          setIsLoading(false);
+        }
       }
     }
 
@@ -66,6 +86,70 @@ export default function PlantDetailsPage() {
       ignore = true;
     };
   }, [plantId]);
+
+  async function handleRunDiagnosis() {
+    try {
+      setIsRunningDiagnosis(true);
+      setMessage("");
+
+      const sensorResponse = await fetch("http://localhost:4000/api/diagnoses/sensor", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ plantId })
+      });
+      const sensorPayload = await sensorResponse.json();
+
+      if (!sensorResponse.ok) {
+        throw new Error(sensorPayload.error?.message || sensorPayload.message || "Sensor diagnosis failed.");
+      }
+
+      const fusionResponse = await fetch("http://localhost:4000/api/diagnoses/fuse", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ plantId })
+      });
+
+      let nextMessage = "Sensor diagnosis completed.";
+
+      if (fusionResponse.ok) {
+        const fusedPayload = await fusionResponse.json();
+        nextMessage = `Fused diagnosis completed at ${fusedPayload.healthScore}% health.`;
+      }
+
+      const [plantResponse, alertsResponse, timelineResponse, historyResponse] = await Promise.all([
+        fetch(`http://localhost:4000/api/plants/${plantId}`),
+        fetch(`http://localhost:4000/api/plants/${plantId}/alerts`),
+        fetch(`http://localhost:4000/api/plants/${plantId}/timeline`),
+        fetch(`http://localhost:4000/api/plants/${plantId}/diagnoses/history`)
+      ]);
+
+      const [plantPayload, alertsPayload, timelinePayload, historyPayload] = await Promise.all([
+        plantResponse.json(),
+        alertsResponse.json(),
+        timelineResponse.json(),
+        historyResponse.json()
+      ]);
+
+      if (!plantResponse.ok || !alertsResponse.ok || !timelineResponse.ok || !historyResponse.ok) {
+        throw new Error("Diagnosis finished, but the refreshed plant data could not be loaded.");
+      }
+
+      setPlant(plantPayload);
+      setAlerts(alertsPayload);
+      setTimeline(timelinePayload);
+      setHistory(historyPayload);
+      setMessage(nextMessage);
+    } catch (error) {
+      console.error("Failed to run diagnosis", error);
+      setMessage(error.message || "Diagnosis failed.");
+    } finally {
+      setIsRunningDiagnosis(false);
+    }
+  }
 
   return (
     <>
@@ -82,9 +166,13 @@ export default function PlantDetailsPage() {
           <Link className="ghost-button link-button" to="/plants">
             Back to plants
           </Link>
-          <button className="primary-button">Run diagnosis</button>
+          <button className="primary-button" onClick={handleRunDiagnosis} disabled={isRunningDiagnosis}>
+            {isRunningDiagnosis ? "Running..." : "Run diagnosis"}
+          </button>
         </div>
       </header>
+
+      {message ? <p className="muted-copy">{message}</p> : null}
 
       <section className="hero-grid">
         <article className="panel">
@@ -101,7 +189,7 @@ export default function PlantDetailsPage() {
               {plant.status}
             </span>
           </div>
-          <p className="plant-summary">{plant.summary}</p>
+          <p className="plant-summary">{isLoading ? "Loading plant overview..." : plant.summary}</p>
           <div className="record-metrics detail-metrics">
             <div>
               <span>Location</span>
@@ -135,12 +223,16 @@ export default function PlantDetailsPage() {
           <p className="section-kicker">Live readings</p>
           <h3>Current environment</h3>
           <div className="sensor-grid detail-grid">
-            {Object.entries(plant.metrics).map(([label, value]) => (
-              <article key={label} className="sensor-card">
-                <p className="summary-label">{label}</p>
-                <strong>{value}</strong>
-              </article>
-            ))}
+            {isLoading ? (
+              <p className="muted-copy">Loading latest readings...</p>
+            ) : (
+              Object.entries(plant.metrics).map(([label, value]) => (
+                <article key={label} className="sensor-card">
+                  <p className="summary-label">{label}</p>
+                  <strong>{value}</strong>
+                </article>
+              ))
+            )}
           </div>
         </article>
 
@@ -148,9 +240,12 @@ export default function PlantDetailsPage() {
           <p className="section-kicker">Recommended care</p>
           <h3>What the user should do next</h3>
           <ol className="step-list">
-            {plant.careTips.map((tip) => (
-              <li key={tip}>{tip}</li>
-            ))}
+            {isLoading ? <li>Loading recommendations...</li> : null}
+            {!isLoading
+              ? plant.careTips.map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))
+              : null}
           </ol>
         </article>
       </section>

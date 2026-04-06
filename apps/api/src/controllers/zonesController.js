@@ -5,16 +5,25 @@ import {
   listZones as listZonesFromDb,
   updateZone
 } from "../repositories/zonesRepository.js";
+import {
+  notFound,
+  optionalNumber,
+  optionalPosition,
+  optionalString,
+  optionalUuid,
+  requireNonEmptyString,
+  requireUuid
+} from "../utils/http.js";
 
 function normalizeZonePayload(body) {
   return {
-    userId: body.userId,
-    name: body.name,
-    locationLabel: body.locationLabel,
-    position: body.position,
-    width: body.width,
-    depth: body.depth,
-    color: body.color
+    userId: optionalUuid(body.userId, "userId"),
+    name: requireNonEmptyString(body.name, "Zone name"),
+    locationLabel: optionalString(body.locationLabel, "locationLabel"),
+    position: optionalPosition(body.position, "position"),
+    width: optionalNumber(body.width, "width"),
+    depth: optionalNumber(body.depth, "depth"),
+    color: optionalString(body.color, "color")
   };
 }
 
@@ -24,11 +33,10 @@ export async function listZones(_req, res) {
 }
 
 export async function getZone(req, res) {
-  const zone = await getZoneById(req.params.id);
+  const zone = await getZoneById(requireUuid(req.params.id, "zone id"));
 
   if (!zone) {
-    res.status(404).json({ message: "Zone not found" });
-    return;
+    throw notFound("Zone not found.");
   }
 
   res.json(zone);
@@ -37,40 +45,29 @@ export async function getZone(req, res) {
 export async function createZoneRecord(req, res) {
   const payload = normalizeZonePayload(req.body);
 
-  if (!payload.name) {
-    res.status(400).json({ message: "Zone name is required" });
-    return;
-  }
-
   const zone = await createZone(payload);
   res.status(201).json(zone);
 }
 
 export async function updateZoneRecord(req, res) {
-  const existingZone = await getZoneById(req.params.id);
+  const zoneId = requireUuid(req.params.id, "zone id");
+  const existingZone = await getZoneById(zoneId);
 
   if (!existingZone) {
-    res.status(404).json({ message: "Zone not found" });
-    return;
+    throw notFound("Zone not found.");
   }
 
   const payload = normalizeZonePayload({ ...existingZone, ...req.body });
 
-  if (!payload.name) {
-    res.status(400).json({ message: "Zone name is required" });
-    return;
-  }
-
-  const zone = await updateZone(req.params.id, payload);
+  const zone = await updateZone(zoneId, payload);
   res.json(zone);
 }
 
 export async function deleteZoneRecord(req, res) {
-  const deleted = await deleteZone(req.params.id);
+  const deleted = await deleteZone(requireUuid(req.params.id, "zone id"));
 
   if (!deleted) {
-    res.status(404).json({ message: "Zone not found" });
-    return;
+    throw notFound("Zone not found.");
   }
 
   res.status(204).send();
